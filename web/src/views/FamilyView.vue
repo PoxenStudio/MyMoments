@@ -172,6 +172,19 @@ function openCreate(): void {
 
 async function submitCreate(): Promise<void> {
   createError.value = '';
+  console.info('[family] 提交新增成员', {
+    username: createForm.username,
+    displayName: createForm.displayName,
+    relation: createForm.relation,
+    role: createForm.role,
+    birthMonth: createForm.birthMonth,
+    birthDay: createForm.birthDay,
+    birthYear: createForm.birthYear,
+    lunarEnabled: createForm.birthLunarEnabled,
+    lunarMonth: createForm.birthLunarMonth,
+    lunarDay: createForm.birthLunarDay,
+    lunarYear: createForm.birthLunarYear,
+  });
   if (!createForm.username.trim() || !createForm.displayName.trim()) {
     createError.value = '请填写登录名和称呼';
     return;
@@ -229,13 +242,17 @@ async function submitCreate(): Promise<void> {
       role: createForm.role,
       password: createForm.mode === 'manual' ? createForm.password : '',
     });
+    console.info('[family] 成员已创建', { userId: res.user.id, username: res.user.username });
     try {
+      console.info('[family] 提交成员生日', { userId: res.user.id, dates });
       await calendar.createBirthday({
         name: createForm.displayName.trim(),
         userId: res.user.id,
         dates,
       });
+      console.info('[family] 成员生日已创建', { userId: res.user.id });
     } catch (err) {
+      console.error('[family] 成员生日创建失败', { userId: res.user.id, dates, error: err });
       toast.error(err instanceof ApiError ? `生日保存失败：${err.message}` : '生日保存失败，可在生日列表中补充');
     }
     createOpen.value = false;
@@ -244,6 +261,7 @@ async function submitCreate(): Promise<void> {
     credentialsOpen.value = true;
     if (!res.temporaryPassword) toast.success('成员已创建');
   } catch (err) {
+    console.error('[family] 成员创建失败', err);
     createError.value = err instanceof ApiError ? err.message : '创建成员失败';
   } finally {
     creating.value = false;
@@ -338,8 +356,13 @@ async function saveMemberBirthday(userId: number): Promise<void> {
     name: editForm.displayName.trim(),
     dates,
   };
-  if (existing) await calendar.updateBirthday(existing.id, payload);
-  else await calendar.createBirthday({ ...payload, userId });
+  if (existing) {
+    console.info('[family] 更新成员生日', { userId, birthdayId: existing.id, dates });
+    await calendar.updateBirthday(existing.id, payload);
+  } else {
+    console.info('[family] 创建成员生日', { userId, dates });
+    await calendar.createBirthday({ ...payload, userId });
+  }
 }
 
 async function loadMemberCards(id: number): Promise<void> {
@@ -433,6 +456,17 @@ async function submitEdit(): Promise<void> {
     }
   }
   editSaving.value = true;
+  console.info('[family] 提交成员编辑', {
+    userId: target.id,
+    displayName: payload.displayName,
+    birthMonth: editForm.birthMonth,
+    birthDay: editForm.birthDay,
+    birthYear: editForm.birthYear,
+    lunarEnabled: editForm.birthLunarEnabled,
+    lunarMonth: editForm.birthLunarMonth,
+    lunarDay: editForm.birthLunarDay,
+    lunarYear: editForm.birthLunarYear,
+  });
   try {
     const updated = await family.updateMember(target.id, payload);
     if (auth.isAdmin) await saveMemberBirthday(target.id);
@@ -459,6 +493,7 @@ async function submitEdit(): Promise<void> {
     editTarget.value = null;
     toast.success('成员资料已更新');
   } catch (err) {
+    console.error('[family] 成员编辑保存失败', err);
     editError.value = err instanceof ApiError ? err.message : '保存失败';
   } finally {
     editSaving.value = false;

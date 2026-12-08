@@ -34,7 +34,7 @@ const emit = defineEmits<{ 'update:modelValue': [value: string] }>();
 
 const value = computed({
   get: () => String(props.modelValue ?? ''),
-  set: (v: string) => emit('update:modelValue', v),
+  set: (v: string) => emit('update:modelValue', v == null ? '' : String(v)),
 });
 </script>
 

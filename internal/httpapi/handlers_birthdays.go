@@ -3,6 +3,8 @@ package httpapi
 import (
 	"context"
 	"errors"
+	"fmt"
+	"log/slog"
 	"net/http"
 	"sort"
 	"strconv"
@@ -31,6 +33,43 @@ type birthdayInput struct {
 	ContactID *int64              `json:"contactId"`
 	UserID    *int64              `json:"userId"`
 	Dates     []birthdayDateInput `json:"dates"`
+}
+
+func formatBirthdayInputDates(dates []birthdayDateInput) []string {
+	out := make([]string, 0, len(dates))
+	for _, d := range dates {
+		var month, day, year int
+		if d.Month != nil {
+			month = *d.Month
+		}
+		if d.Day != nil {
+			day = *d.Day
+		}
+		if d.BirthYear != nil {
+			year = *d.BirthYear
+		}
+		out = append(out, fmt.Sprintf("%s:%d-%d(y=%d)", d.Calendar, month, day, year))
+	}
+	return out
+}
+
+func formatBirthdayDates(dates []model.BirthdayDate) []string {
+	out := make([]string, 0, len(dates))
+	for _, d := range dates {
+		year := 0
+		if d.BirthYear != nil {
+			year = *d.BirthYear
+		}
+		out = append(out, fmt.Sprintf("%s:%d-%d(y=%d)", d.Calendar, d.Month, d.Day, year))
+	}
+	return out
+}
+
+func birthdayUserID(b *model.Birthday) int64 {
+	if b.UserID == nil {
+		return 0
+	}
+	return *b.UserID
 }
 
 func (s *Server) handleBirthdaysList(w http.ResponseWriter, r *http.Request) {
@@ -78,33 +117,42 @@ func (s *Server) handleBirthdayCreate(w http.ResponseWriter, r *http.Request) {
 	u, _ := currentUser(r)
 	var in birthdayInput
 	if err := decodeJSON(r, &in); err != nil {
+		slog.Warn("birthday create: decode failed", "user_id", u.ID, "error", err)
 		writeError(w, err)
 		return
 	}
 	b := &model.Birthday{CreatedBy: u.ID}
 	if apiErr := s.applyBirthdayInput(r, b, &in, true); apiErr != nil {
+		slog.Warn("birthday create: validation failed", "user_id", u.ID, "code", apiErr.Code,
+			"message", apiErr.Message, "dates", formatBirthdayInputDates(in.Dates))
 		writeError(w, apiErr)
 		return
 	}
 	id, err := s.store.CreateBirthday(r.Context(), b)
 	if err != nil {
+		slog.Error("birthday create: insert failed", "user_id", u.ID, "dates", formatBirthdayDates(b.Dates), "error", err)
 		writeError(w, serverError(err))
 		return
 	}
 	b.ID = id
 	if err := s.syncBirthdayEvent(r.Context(), b); err != nil {
+		slog.Error("birthday create: sync event failed", "birthday_id", id, "user_id", u.ID, "error", err)
 		writeError(w, serverError(err))
 		return
 	}
 	if err := s.syncBirthdayReminder(r.Context(), b); err != nil {
+		slog.Error("birthday create: sync reminder failed", "birthday_id", id, "user_id", u.ID, "error", err)
 		writeError(w, serverError(err))
 		return
 	}
 	created, err := s.store.GetBirthday(r.Context(), id)
 	if err != nil {
+		slog.Error("birthday create: reload failed", "birthday_id", id, "user_id", u.ID, "error", err)
 		writeError(w, serverError(err))
 		return
 	}
+	slog.Info("birthday created", "birthday_id", id, "user_id", u.ID, "member_id", birthdayUserID(b),
+		"dates", formatBirthdayDates(b.Dates))
 	loc, _ := s.location(r.Context())
 	decorateBirthday(created, time.Now().In(loc))
 	writeJSON(w, http.StatusCreated, map[string]any{"birthday": created})
@@ -136,18 +184,23 @@ func (s *Server) handleBirthdayPatch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if apiErr := s.applyBirthdayInput(r, b, &in, false); apiErr != nil {
+		slog.Warn("birthday update: validation failed", "birthday_id", id, "code", apiErr.Code,
+			"message", apiErr.Message, "dates", formatBirthdayInputDates(in.Dates))
 		writeError(w, apiErr)
 		return
 	}
 	if err := s.store.UpdateBirthday(r.Context(), b); err != nil {
+		slog.Error("birthday update: save failed", "birthday_id", id, "error", err)
 		writeError(w, serverError(err))
 		return
 	}
 	if err := s.syncBirthdayEvent(r.Context(), b); err != nil {
+		slog.Error("birthday update: sync event failed", "birthday_id", id, "error", err)
 		writeError(w, serverError(err))
 		return
 	}
 	if err := s.syncBirthdayReminder(r.Context(), b); err != nil {
+		slog.Error("birthday update: sync reminder failed", "birthday_id", id, "error", err)
 		writeError(w, serverError(err))
 		return
 	}

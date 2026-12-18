@@ -203,7 +203,15 @@ func (s *Server) routes(mux *http.ServeMux) {
 	s.registerFinanceRoutes(mux, api)
 
 	mux.Handle("GET "+api+"/health/meta", s.requireAuth(http.HandlerFunc(s.handleHealthMeta)))
+	mux.Handle("GET "+api+"/health/overview", s.requireAuth(http.HandlerFunc(s.handleHealthOverview)))
+	mux.Handle("GET "+api+"/health/self/today", s.requireAuth(http.HandlerFunc(s.handleHealthSelfToday)))
+	mux.Handle("GET "+api+"/health/members/{id}/summary", s.requireAuth(http.HandlerFunc(s.handleHealthMemberSummary)))
+	mux.Handle("GET "+api+"/health/members/{id}/records", s.requireAuth(http.HandlerFunc(s.handleHealthMemberRecords)))
+	mux.Handle("GET "+api+"/health/members/{id}/checkin-context", s.requireAuth(http.HandlerFunc(s.handleHealthCheckinContext)))
 	mux.Handle("POST "+api+"/health/assess", s.requireAuth(http.HandlerFunc(s.handleHealthAssess)))
+	mux.Handle("POST "+api+"/health/members/{id}/records", s.requireAuth(http.HandlerFunc(s.handleHealthRecordCreate)))
+	mux.Handle("PATCH "+api+"/health/members/{id}/records/{recordId}", s.requireAuth(http.HandlerFunc(s.handleHealthRecordPatch)))
+	mux.Handle("DELETE "+api+"/health/members/{id}/records/{recordId}", s.requireAuth(http.HandlerFunc(s.handleHealthRecordDelete)))
 	mux.Handle("GET "+api+"/health/config", s.requireAdmin(http.HandlerFunc(s.handleHealthConfigGet)))
 
 	mux.Handle("GET "+api+"/dashboard", s.requireAuth(http.HandlerFunc(s.handleDashboard)))

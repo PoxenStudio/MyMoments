@@ -166,9 +166,65 @@ cd web && npm run typecheck && npm run lint && npm run build
 7. **配置读接口提前返回提醒设置**：`health_reminder_settings`/`recipients` 只读查询在 S1 落地，保证 `/health/config` 响应结构完整；写接口与投递逻辑仍在 S6。
 8. **`/health/config` 未含 `PUT/PATCH`**：按阶段拆分留待 S5，OpenAPI 同步只登记三个只读/预览路径。
 
-## 11. 下一步
+## 11. S2 记录读写与权限
 
-1. S2：记录读写与权限（`overview`、`self/today`、`summary`、`records`、`checkin-context`、create/patch/delete、冲突差异、幂等、Token 拒绝）。
-2. S3–S6 按 §11.1 继续；每阶段结束运行 Go/前端测试并提交。
-3. 全部阶段完成后交架构师 G2 review。
+### 11.1 实施范围
+
+| DS | 本阶段内容 | 状态 |
+| --- | --- | --- |
+| DS-7 | 记录创建/patch/删除的版本 CAS 事务、分页游标、汇总/当前值/最近记录查询；冲突差异 `details` | 完成 |
+| DS-8 | `overview`、`self/today`、`members/{id}/summary`、`records`、`checkin-context` 读接口 | 完成 |
+| DS-9 | 记录新建/字段级 patch/删除、幂等、`record_exists`/`version_mismatch`/`record_deleted`/`empty_record_use_delete` | 完成 |
+| DS-10 | 健康权限谓词与 Bearer Token 403、家庭 Token 省略 gender/birthDate（S0 已实现，本阶段补测试） | 完成 |
+| DS-13 | 停用成员清理提醒接收人 `RemoveHealthReminderRecipient` | 完成 |
+
+不属于本阶段：健康页与图表组件、打卡对话框与导航、配置写接口、提醒投递与启动补偿（S3–S6）。
+
+### 11.2 变更清单
+
+| 文件 | 变更要点 |
+| --- | --- |
+| `internal/health/metrics.go` | 新增 `ParseMetricValue`，供写接口复用输入校验与定点解析 |
+| `internal/store/health_records.go` | `HealthRecord/HealthRecordValue/HealthRecordDetail/HealthValueChange`；`GetHealthRecordDetail`、`HealthRecordByDate`、`LatestHealthRecordBefore`、`HasHealthRecord`、`HealthRecordExists`、`Earliest/LatestHealthRecordDate`、`LatestHealthValues`、`HealthSeriesValues`、`ListHealthRecords`（游标分页）、`Create/Patch/DeleteHealthRecord` 事务与 `ErrHealthRecordExists/Deleted/VersionConflict/EmptyRecord` |
+| `internal/store/health_reminders.go` | `RemoveHealthReminderRecipient` |
+| `internal/httpapi/health_permissions.go` | `canViewHealth`、`canCheckinForMember`、`canEditHealthRecord`、`canDeleteHealthRecord`、`canManageHealthConfig`、`canEditMemberHealthProfile` |
+| `internal/httpapi/handlers_health_read.go` | `overview`、`self/today`、`checkin-context`、`summary`、`records`；DTO、时间范围解析（month/3m/6m/12m/year/all，月末截断）、优先级顺序、共享记录/评估 DTO、`healthAssessRecord` |
+| `internal/httpapi/handlers_health_write.go` | `POST/PATCH/DELETE records`；字段级 patch、幂等键 `idempotency.conflict`、冲突差异（`record_exists`/`version_mismatch`/`record_deleted`/`empty_record_use_delete`） |
+| `internal/httpapi/server.go` | 注册六个读路由与三个写路由 |
+| `internal/httpapi/handlers_family.go` | 停用成员时清理提醒接收人（失败只记 warn） |
+| `internal/httpapi/openapi.yaml` | 补充 6 个 S2 路径的请求/响应摘要与错误码 |
+| `internal/httpapi/health_s2_test.go`（新增） | 见 11.3 |
+
+### 11.3 需求映射与自测
+
+| 需求/设计 | 代码位置 | 自测方式与结果 |
+| --- | --- | --- |
+| 设计 §3.3 `GET /health/overview` | `handlers_health_read.go` | `TestHealthRecordWriteAndRead`：成员年龄 7、`profileComplete`、身高当前值/日期、体重 `bmi`、无视力时为 `null` 通过 |
+| 设计 §3.3 `GET /health/self/today` | 同上 | 同上：管理员无记录 `false`、成员当天有记录 `true` 通过 |
+| 设计 §3.3 `checkin-context` 带出优先级 | 同上 | 同上：`source=none`（空值、6 项顺序、`canEdit=true`）→ `existing`（`recordId/version`、4 项值、血糖条件）通过 |
+| 设计 §3.3 `summary` 范围与图表 | 同上 | 同上：`range=12m`、4 张图（身高/体重/血压/血糖）、身高 `bandNote`、血压点双值、`rangeHasData` 通过 |
+| 设计 §3.3 `records` 分页与行级权限 | 同上 | `TestHealthRecordsPagination`：3 条记录按日期倒序，`limit=2` 首页 2 条 + `nextCursor`，次页 1 条且游标为空，非法 range 400 通过 |
+| 设计 §3.4 新建记录与同日冲突 | `handlers_health_write.go` | 同上：201、4 项值与判定、重复新建 409 `record_exists`（`latestVersion=1`）通过 |
+| 设计 §3.4 字段级 patch + 停用值保留 | 同上 | `TestHealthRecordPatchConflictAndDelete`、`TestHealthDisabledMetricValuePreserved`：只改身高、体重保留；停用体脂值仍在库、响应不展示；清空可见值后返回 0 项通过 |
+| 设计 §3.4 版本冲突差异 | 同上 | 同上：`version_mismatch`、`latestVersion=2`、`otherChangedKeys` 非空、`overlapKeys=[height]`、`latestRecord.updatedBy` 通过 |
+| 设计 §3.4 清空走删除、删除 CAS/已删除 | 同上 | 同上：清空最后一个值 422 `empty_record_use_delete`；旧版本删除 409；删除成功 204；重复删除 409 `record_deleted`；删除后 `source=none` 通过 |
+| 设计 §3.4 校验与跨成员记录 | 同上 | `TestHealthRecordValidationAndCrossMember`：未来/早于生日/未知指标/重复指标/新建 clear/baseVersion≠0/空 changes/小数位/血压双值 400；跨成员 recordId 404 通过 |
+| 设计 §3.1 幂等键 | `writeIdempotentWithErrorCode` | `TestHealthRecordIdempotency`：同键同体重放返回同一记录、同键不同体 409 `idempotency.conflict` 通过 |
+| 设计 §1.2 D10 权限与 Token | `health_permissions.go`、`tokenAccessRule` | `TestHealthRecordValidationAndCrossMember` 权限矩阵（他人 403、本人/管理员/创建者可改）；`TestHealthTokenDeniedAndFamilyProjection`：Token 访问 health 403、family Token 响应不含 `gender/birthDate` 通过 |
+| 设计 §2.2 停用成员清理接收人 | `handlers_family.go` | `TestHealthDisabledMemberAndRecipientCleanup`：停用后接收人表清空、summary/context/create 均 404 通过 |
+
+### 11.4 偏离说明
+
+1. **事务未显式 `BEGIN IMMEDIATE`**：沿用 `store.Tx` 的 `BeginTx`，靠 `UNIQUE(member_user_id, record_date)` 与 `UPDATE ... WHERE version=?` 的行数校验保证并发正确；SQLite 单写者下与 `BEGIN IMMEDIATE` 等价，未改 DSN 或引入独立连接。
+2. **DELETE 未包幂等键**：DELETE 返回 204 无响应体，复用 `writeIdempotent` 会写入 JSON body；当前按路径版本 CAS 语义处理，重复删除返回 `health.record_deleted`，前端据此提示重新新建。
+3. **同一记录内的隐藏指标值计数**：清空后“记录没有任何值”的判断按 `health_record_values` 全量计（含停用指标）。若记录仅剩隐藏值，PATCH 返回 200 且 `values` 为空，符合“停用值服务端保留、前端不展示”的设计口径。
+4. **`overview` 当前值判定复用整条记录**：为避免体重同一天有身高时 BMI 回退到旧身高，按该值所在记录整体判定后取对应指标，最多 3 次记录查询/成员。
+5. **`summary` 点判定使用累计历史状态**：区间内逐记录累计上一值/身高/血糖条件，区间首点用区间前基线，避免逐点查询历史。
+
+## 12. 下一步
+
+1. S3：健康页（成员卡片、时间范围、记录明细）与自建 `HealthTrendChart` SVG 图表，UI 走 `impeccable`。
+2. S4：打卡对话框、全局悬浮入口、首页「今日已打卡」与导航分组。
+3. S5：自定义指标与设置面板；S6：提醒/通知/启动补偿与 OpenAPI 收尾。
+4. 全部阶段完成后交架构师 G2 review。
 

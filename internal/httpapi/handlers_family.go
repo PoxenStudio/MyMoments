@@ -315,6 +315,9 @@ func (s *Server) handleMemberPatch(w http.ResponseWriter, r *http.Request) {
 			if err := s.store.PauseTemplatesByUser(r.Context(), target.ID); err != nil {
 				slog.Warn("finance.recurring.pause_on_deactivate_failed", "user_id", target.ID, "error", err)
 			}
+			if err := s.store.RemoveHealthReminderRecipient(r.Context(), target.ID); err != nil {
+				slog.Warn("health.reminder.recipient_cleanup_failed", "user_id", target.ID, "error", err)
+			}
 		}
 	}
 	_, viaToken := currentToken(r)

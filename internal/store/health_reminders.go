@@ -63,3 +63,12 @@ func (s *Store) GetHealthReminderConfig(ctx context.Context) (HealthReminderConf
 	}
 	return cfg, rows.Err()
 }
+
+// RemoveHealthReminderRecipient 移除提醒接收人，用于成员停用时清理。
+func (s *Store) RemoveHealthReminderRecipient(ctx context.Context, userID int64) error {
+	if _, err := s.DB.ExecContext(ctx,
+		`DELETE FROM health_reminder_recipients WHERE user_id = ?`, userID); err != nil {
+		return fmt.Errorf("remove health reminder recipient: %w", err)
+	}
+	return nil
+}

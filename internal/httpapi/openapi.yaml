@@ -1245,6 +1245,154 @@ paths:
         '200': { description: '{ configVersion, stale, items[] }' }
         '400': { description: 参数或成员日期非法，见 error.fields }
         '404': { description: 成员不存在或已停用 }
+  /health/overview:
+    get:
+      tags: [health]
+      summary: 成员卡片数据（基础资料与当前身高/体重/视力）
+      security:
+        - cookieAuth: []
+      responses:
+        '200': { description: '{ configVersion, members[] }' }
+        '403': { description: Bearer Token 不能访问健康接口 }
+  /health/self/today:
+    get:
+      tags: [health]
+      summary: 本人今天是否已打卡
+      security:
+        - cookieAuth: []
+      responses:
+        '200': { description: '{ date, hasRecord }' }
+  /health/members/{id}/summary:
+    get:
+      tags: [health]
+      summary: 成员趋势图数据（时间范围、参考带与点判定）
+      security:
+        - cookieAuth: []
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { name: range, in: query, schema: { type: string, enum: [month, 3m, 6m, 12m, year, all] } }
+        - { name: year, in: query, schema: { type: integer } }
+      responses:
+        '200': { description: '{ member, range, configVersion, hasAnyRecords, rangeHasData, truncated, charts[] }' }
+        '400': { description: 时间范围非法 }
+        '404': { description: 成员不存在或已停用 }
+  /health/members/{id}/checkin-context:
+    get:
+      tags: [health]
+      summary: 打卡对话框上下文（带出已有/上次记录与权限）
+      security:
+        - cookieAuth: []
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { name: date, in: query, schema: { type: string, description: 'YYYY-MM-DD，缺省为家庭时区今天' } }
+      responses:
+        '200': { description: '{ member, date, configVersion, group, order, primaryCount, source, sourceDate, recordId, version, values[], lastGlucoseSubtype, canEdit, canDelete }' }
+        '400': { description: 日期非法、未来或早于出生日期 }
+        '404': { description: 成员不存在或已停用 }
+  /health/members/{id}/records:
+    get:
+      tags: [health]
+      summary: 成员记录明细分页（含判定与行级权限）
+      security:
+        - cookieAuth: []
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { name: range, in: query, schema: { type: string, enum: [month, 3m, 6m, 12m, year, all] } }
+        - { name: year, in: query, schema: { type: integer } }
+        - { name: cursor, in: query, schema: { type: string } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
+      responses:
+        '200': { description: '{ range, records[], nextCursor }' }
+        '400': { description: 时间范围、分页参数或游标非法 }
+        '404': { description: 成员不存在或已停用 }
+    post:
+      tags: [health]
+      summary: 新建某日健康记录（支持 Idempotency-Key）
+      security:
+        - cookieAuth: []
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { name: Idempotency-Key, in: header, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [recordDate, changes]
+              properties:
+                recordDate: { type: string }
+                baseVersion: { type: integer, description: 新建必须为 0 }
+                baseValues: { type: array, items: { type: object } }
+                changes:
+                  type: array
+                  items:
+                    type: object
+                    required: [metricKey]
+                    properties:
+                      metricKey: { type: string }
+                      action: { type: string, enum: [set] }
+                      value: { type: string }
+                      secondary: { type: string }
+                      subtype: { type: string }
+      responses:
+        '201': { description: '{ record, evaluations[], configVersion }' }
+        '400': { description: 参数、日期或指标值非法 }
+        '404': { description: 成员不存在或已停用 }
+        '409': { description: 同日已有记录（health.version_conflict，reason=record_exists）或幂等冲突 }
+  /health/members/{id}/records/{recordId}:
+    patch:
+      tags: [health]
+      summary: 字段级修改记录（版本 CAS，支持 Idempotency-Key）
+      security:
+        - cookieAuth: []
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { name: recordId, in: path, required: true, schema: { type: integer } }
+        - { name: Idempotency-Key, in: header, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [baseVersion, changes]
+              properties:
+                baseVersion: { type: integer }
+                baseValues: { type: array, items: { type: object } }
+                changes:
+                  type: array
+                  items:
+                    type: object
+                    required: [metricKey, action]
+                    properties:
+                      metricKey: { type: string }
+                      action: { type: string, enum: [set, clear] }
+                      value: { type: string }
+                      secondary: { type: string }
+                      subtype: { type: string }
+      responses:
+        '200': { description: '{ record, evaluations[], configVersion }' }
+        '400': { description: 参数或指标值非法 }
+        '403': { description: 无权修改该记录 }
+        '404': { description: 成员或记录不存在 }
+        '409': { description: 版本冲突（health.version_conflict）或记录已删除（health.record_deleted） }
+        '422': { description: 清空全部值需改走删除（health.empty_record_use_delete） }
+    delete:
+      tags: [health]
+      summary: 版本 CAS 删除整日记录
+      security:
+        - cookieAuth: []
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { name: recordId, in: path, required: true, schema: { type: integer } }
+        - { name: baseVersion, in: query, required: true, schema: { type: integer } }
+      responses:
+        '204': { description: 已删除 }
+        '400': { description: 缺少或非法 baseVersion }
+        '403': { description: 无权删除该记录 }
+        '404': { description: 成员或记录不存在 }
+        '409': { description: 版本冲突或记录已删除 }
   /health/config:
     get:
       tags: [health]

@@ -146,6 +146,12 @@ func subtypeAllowed(metric Metric, subtype string) bool {
 	return false
 }
 
+// ParseMetricValue 校验并解析指标输入，返回定点主值、第二值、测量条件与字段错误。
+func ParseMetricValue(metric Metric, draft DraftValue, age int, ageKnown bool, defaultSubtype string) (int64, *int64, string, []FieldIssue) {
+	parsed, issues := validateDraftValue(metric, draft, age, ageKnown, defaultSubtype)
+	return parsed.Primary, parsed.Secondary, parsed.Subtype, issues
+}
+
 // FormatMetricValue 按指标精度格式化主值与可选的第二值。
 func FormatMetricValue(metric Metric, value int64, secondary *int64) string {
 	text := FormatDecimal(value, metric.Decimals)

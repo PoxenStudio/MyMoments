@@ -1,0 +1,39 @@
+{
+  "version": "2026.12.18",
+  "effectiveDate": "2026-12-18",
+  "source": "国家卫生健康委员会卫生行业标准（WS/T 423-2022、WS/T 612-2018、WS/T 456-2014、WS/T 586-2018、WS/T 428-2013）与中国儿童血压参照标准（2017）",
+  "note": "只读版本化标准表清单；文件缺失、校验和不匹配或结构校验失败时服务启动失败。",
+  "tables": {
+    "height_for_age": {
+      "file": "height_for_age.json",
+      "version": "1.0.0",
+      "sha256": "71316b6efbe4b9aea32bdfb422cfe5fea387194279d82fd1e1cd53a94b0541b7",
+      "effectiveDate": "2026-12-18",
+      "sources": [
+        "WS/T 423-2022",
+        "WS/T 612-2018"
+      ]
+    },
+    "bmi_for_age": {
+      "file": "bmi_for_age.json",
+      "version": "1.0.0",
+      "sha256": "bf265e37a4c0e5f2a464a645a644be79ccdee999fbd4b5ed43cf52dad729349a",
+      "effectiveDate": "2026-12-18",
+      "sources": [
+        "WS/T 423-2022",
+        "WS/T 456-2014",
+        "WS/T 586-2018",
+        "WS/T 428-2013"
+      ]
+    },
+    "bp_age_height": {
+      "file": "bp_age_height.json",
+      "version": "1.0.0",
+      "sha256": "abe6c51b4cfb5b7f01bf083ee4d2a49e4a5a70031361c1991b735ee5dd7044c7",
+      "effectiveDate": "2026-12-18",
+      "sources": [
+        "CN-BP-2017"
+      ]
+    }
+  }
+}

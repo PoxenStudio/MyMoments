@@ -13,6 +13,8 @@ type User struct {
 	Relation             *string `json:"relation"`
 	SortOrder            int     `json:"sortOrder"`
 	FinanceViewHousehold bool    `json:"financeViewHousehold"`
+	Gender               *string `json:"-"`
+	BirthDate            *string `json:"-"`
 	CreatedAt            int64   `json:"createdAt"`
 	UpdatedAt            int64   `json:"updatedAt"`
 }

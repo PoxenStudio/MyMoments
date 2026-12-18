@@ -62,6 +62,8 @@ const createForm = reactive({
   role: 'member',
   mode: 'auto',
   password: '',
+  gender: '',
+  healthBirthDate: '',
   birthMonth: '',
   birthDay: '',
   birthYear: '',
@@ -107,6 +109,8 @@ const editForm = reactive({
   relation: '',
   role: 'member',
   status: 'active',
+  gender: '',
+  birthDate: '',
   birthMonth: '',
   birthDay: '',
   birthYear: '',
@@ -144,6 +148,20 @@ const statusSaving = ref(false);
 
 const sortedMembers = computed(() => [...family.members].sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id));
 
+const todayDate = (() => {
+  const now = new Date();
+  const pad = (value: number): string => String(value).padStart(2, '0');
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+})();
+
+function memberHealthLine(member: User): string {
+  const parts: string[] = [];
+  if (member.gender === 'male') parts.push('男');
+  if (member.gender === 'female') parts.push('女');
+  if (member.birthDate) parts.push(member.birthDate);
+  return parts.join(' · ');
+}
+
 async function load(): Promise<void> {
   loading.value = true;
   loadError.value = '';
@@ -163,6 +181,8 @@ function openCreate(): void {
   createForm.role = 'member';
   createForm.mode = 'auto';
   createForm.password = '';
+  createForm.gender = '';
+  createForm.healthBirthDate = '';
   createForm.birthMonth = '';
   createForm.birthDay = '';
   createForm.birthYear = '';
@@ -247,6 +267,8 @@ async function submitCreate(): Promise<void> {
       relation: createForm.relation.trim(),
       role: createForm.role,
       password: createForm.mode === 'manual' ? createForm.password : '',
+      gender: createForm.gender,
+      birthDate: createForm.healthBirthDate.trim(),
     });
     console.info('[family] 成员已创建', { userId: res.user.id, username: res.user.username });
     try {
@@ -281,6 +303,8 @@ function openEdit(member: User): void {
   editForm.relation = member.relation ?? '';
   editForm.role = member.role;
   editForm.status = member.status;
+  editForm.gender = member.gender ?? '';
+  editForm.birthDate = member.birthDate ?? '';
   editForm.birthMonth = '';
   editForm.birthDay = '';
   editForm.birthYear = '';
@@ -419,9 +443,14 @@ async function submitEdit(): Promise<void> {
   if (!editTarget.value) return;
   editError.value = '';
   const target = editTarget.value;
-  const payload: Partial<Pick<User, 'displayName' | 'relation' | 'role' | 'status' | 'avatarKey'>> = {
+  const payload: Partial<Pick<User, 'displayName' | 'relation' | 'role' | 'status' | 'avatarKey'>> & {
+    gender?: string;
+    birthDate?: string;
+  } = {
     displayName: editForm.displayName.trim(),
     relation: editForm.relation.trim(),
+    gender: editForm.gender,
+    birthDate: editForm.birthDate.trim(),
   };
   if (auth.isAdmin) {
     payload.role = editForm.role === 'admin' ? 'admin' : 'member';
@@ -619,7 +648,9 @@ onMounted(() => {
               <AppStatusTag v-if="member.status !== 'active'" tone="danger">已停用</AppStatusTag>
               <AppStatusTag v-else-if="member.mustChangePassword" tone="warning">待改密码</AppStatusTag>
             </div>
-            <p class="family__meta">@{{ member.username }}<span v-if="member.id === auth.user?.id"> · 这是你</span></p>
+            <p class="family__meta">
+              @{{ member.username }}<span v-if="member.id === auth.user?.id"> · 这是你</span><span v-if="memberHealthLine(member)"> · {{ memberHealthLine(member) }}</span>
+            </p>
           </div>
           <div class="family__actions">
             <AppIconButton icon="edit" label="编辑成员" size="sm" @click="openEdit(member)" />
@@ -660,6 +691,18 @@ onMounted(() => {
               <option value="member">成员</option>
               <option value="admin">管理员</option>
             </select>
+          </AppField>
+        </div>
+        <div class="family__grid">
+          <AppField label="性别" for-id="member-gender" hint="用于健康标准判定，可后补">
+            <select id="member-gender" v-model="createForm.gender" class="family__select">
+              <option value="">未填写</option>
+              <option value="male">男</option>
+              <option value="female">女</option>
+            </select>
+          </AppField>
+          <AppField label="公历出生日期" for-id="member-health-birth-date" hint="用于健康年龄计算，与下方生日提醒分开">
+            <AppInput id="member-health-birth-date" v-model="createForm.healthBirthDate" type="date" :max="todayDate" />
           </AppField>
         </div>
         <div class="family__grid">
@@ -833,6 +876,18 @@ onMounted(() => {
               <option v-for="item in relationOptions" :key="item" :value="item" />
             </datalist>
           </AppField>
+          <div class="family__grid">
+            <AppField label="性别" for-id="edit-gender" hint="用于健康标准判定，可后补">
+              <select id="edit-gender" v-model="editForm.gender" class="family__select">
+                <option value="">未填写</option>
+                <option value="male">男</option>
+                <option value="female">女</option>
+              </select>
+            </AppField>
+            <AppField label="公历出生日期" for-id="edit-health-birth-date" hint="用于健康年龄计算，与生日提醒档案分开">
+              <AppInput id="edit-health-birth-date" v-model="editForm.birthDate" type="date" :max="todayDate" />
+            </AppField>
+          </div>
           <template v-if="auth.isAdmin">
             <div class="family__grid">
               <AppField label="公历生日月份" for-id="edit-birth-month">

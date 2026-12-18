@@ -28,13 +28,18 @@ export const useFamilyStore = defineStore('family', () => {
     role: string;
     relation: string;
     password: string;
+    gender?: string;
+    birthDate?: string;
   }): Promise<{ user: User; temporaryPassword: string }> {
     const res = await api.post<{ user: User; temporaryPassword: string }>('/family/members', payload);
     members.value = [...members.value, res.user];
     return res;
   }
 
-  async function updateMember(id: number, payload: Partial<Pick<User, 'displayName' | 'relation' | 'role' | 'status'>>): Promise<User> {
+  async function updateMember(
+    id: number,
+    payload: Partial<Pick<User, 'displayName' | 'relation' | 'role' | 'status'>> & { gender?: string; birthDate?: string },
+  ): Promise<User> {
     const res = await api.patch<{ user: User }>(`/family/members/${id}`, payload);
     members.value = members.value.map((m) => (m.id === id ? res.user : m));
     return res.user;

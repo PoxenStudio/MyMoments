@@ -19,7 +19,46 @@ func (s *Server) handleMembers(w http.ResponseWriter, r *http.Request) {
 		writeError(w, serverError(err))
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"items": items})
+	_, viaToken := currentToken(r)
+	views := make([]any, 0, len(items))
+	for _, item := range items {
+		views = append(views, memberViewFor(item, viaToken))
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": views})
+}
+
+type memberView struct {
+	model.User
+	Gender    *string `json:"gender"`
+	BirthDate *string `json:"birthDate"`
+}
+
+func memberViewFor(u model.User, viaToken bool) any {
+	if viaToken {
+		return struct{ model.User }{User: u}
+	}
+	return memberView{User: u, Gender: u.Gender, BirthDate: u.BirthDate}
+}
+
+func normalizeGender(raw string) (string, bool) {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "":
+		return "", true
+	case "male", "female":
+		return strings.ToLower(strings.TrimSpace(raw)), true
+	}
+	return "", false
+}
+
+func validBirthDate(raw, today string) bool {
+	if len(raw) != 10 {
+		return false
+	}
+	t, err := time.Parse("2006-01-02", raw)
+	if err != nil || t.Format("2006-01-02") != raw {
+		return false
+	}
+	return raw <= today
 }
 
 type createMemberRequest struct {
@@ -28,6 +67,8 @@ type createMemberRequest struct {
 	Role        string `json:"role"`
 	Relation    string `json:"relation"`
 	Password    string `json:"password"`
+	Gender      string `json:"gender"`
+	BirthDate   string `json:"birthDate"`
 }
 
 func (s *Server) handleMemberCreate(w http.ResponseWriter, r *http.Request) {
@@ -90,6 +131,21 @@ func (s *Server) handleMemberCreate(w http.ResponseWriter, r *http.Request) {
 	if rel := strings.TrimSpace(req.Relation); rel != "" {
 		u.Relation = &rel
 	}
+	gender, ok := normalizeGender(req.Gender)
+	if !ok {
+		writeError(w, badRequest("性别只能是 male 或 female"))
+		return
+	}
+	if gender != "" {
+		u.Gender = &gender
+	}
+	if birthDate := strings.TrimSpace(req.BirthDate); birthDate != "" {
+		if !validBirthDate(birthDate, s.today()) {
+			writeError(w, badRequest("出生日期需为不晚于今天的公历日期"))
+			return
+		}
+		u.BirthDate = &birthDate
+	}
 	var id int64
 	err = s.store.Tx(r.Context(), func(tx *sql.Tx) error {
 		newID, err := store.CreateUserTx(r.Context(), tx, u)
@@ -112,8 +168,9 @@ func (s *Server) handleMemberCreate(w http.ResponseWriter, r *http.Request) {
 		writeError(w, serverError(err))
 		return
 	}
+	_, viaToken := currentToken(r)
 	writeJSON(w, http.StatusCreated, map[string]any{
-		"user":              created.Public(),
+		"user":              memberViewFor(created.Public(), viaToken),
 		"temporaryPassword": temporary,
 	})
 }
@@ -125,6 +182,8 @@ type memberPatchRequest struct {
 	Role                 *string `json:"role"`
 	Status               *string `json:"status"`
 	FinanceViewHousehold *bool   `json:"financeViewHousehold"`
+	Gender               *string `json:"gender"`
+	BirthDate            *string `json:"birthDate"`
 }
 
 func (s *Server) handleMemberPatch(w http.ResponseWriter, r *http.Request) {
@@ -184,6 +243,30 @@ func (s *Server) handleMemberPatch(w http.ResponseWriter, r *http.Request) {
 			target.AvatarKey = &key
 		}
 	}
+	if req.Gender != nil {
+		gender, ok := normalizeGender(*req.Gender)
+		if !ok {
+			writeError(w, badRequest("性别只能是 male 或 female"))
+			return
+		}
+		if gender == "" {
+			target.Gender = nil
+		} else {
+			target.Gender = &gender
+		}
+	}
+	if req.BirthDate != nil {
+		birthDate := strings.TrimSpace(*req.BirthDate)
+		if birthDate == "" {
+			target.BirthDate = nil
+		} else {
+			if !validBirthDate(birthDate, s.today()) {
+				writeError(w, badRequest("出生日期需为不晚于今天的公历日期"))
+				return
+			}
+			target.BirthDate = &birthDate
+		}
+	}
 	wasActiveAdmin := target.Role == "admin" && target.Status == "active"
 	demoting := false
 	deactivating := false
@@ -234,7 +317,8 @@ func (s *Server) handleMemberPatch(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"user": target.Public()})
+	_, viaToken := currentToken(r)
+	writeJSON(w, http.StatusOK, map[string]any{"user": memberViewFor(target.Public(), viaToken)})
 }
 
 type resetPasswordRequest struct {

@@ -16,6 +16,7 @@ type ErrorDetail struct {
 	Code    string       `json:"code"`
 	Message string       `json:"message"`
 	Fields  []FieldError `json:"fields,omitempty"`
+	Details any          `json:"details,omitempty"`
 }
 
 // FieldError 描述单个字段的校验失败。
@@ -30,6 +31,7 @@ type APIError struct {
 	Code    string
 	Message string
 	Fields  []FieldError
+	Details any
 }
 
 func (e *APIError) Error() string { return e.Code + ": " + e.Message }
@@ -75,6 +77,7 @@ func writeError(w http.ResponseWriter, err error) {
 		Code:    apiErr.Code,
 		Message: apiErr.Message,
 		Fields:  apiErr.Fields,
+		Details: apiErr.Details,
 	}})
 }
 

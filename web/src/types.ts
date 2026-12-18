@@ -14,6 +14,8 @@ export interface User {
   relation: string | null;
   sortOrder: number;
   financeViewHousehold?: boolean;
+  gender?: 'male' | 'female' | null;
+  birthDate?: string | null;
   createdAt?: number;
 }
 

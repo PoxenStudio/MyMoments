@@ -170,6 +170,8 @@ paths:
                 password: { type: string }
                 relation: { type: string }
                 role: { type: string, enum: [admin, member] }
+                gender: { type: string, enum: [male, female], nullable: true }
+                birthDate: { type: string, nullable: true, description: 公历出生日期 YYYY-MM-DD }
       responses:
         '201': { description: 已创建 }
   /family/members/{id}:
@@ -186,8 +188,11 @@ paths:
               properties:
                 displayName: { type: string }
                 relation: { type: string }
+                avatarKey: { type: string }
                 role: { type: string, enum: [admin, member] }
                 status: { type: string, enum: [active, inactive] }
+                gender: { type: string, enum: [male, female, ''], description: 空字符串表示清空 }
+                birthDate: { type: string, description: 公历出生日期 YYYY-MM-DD，空字符串表示清空 }
       responses:
         '200': { description: 成员 }
   /family/members/{id}/reset-password:
@@ -1229,6 +1234,10 @@ components:
           properties:
             code: { type: string }
             message: { type: string }
+            fields:
+              type: array
+              items: { type: object }
+            details: { type: object, nullable: true, description: 结构化错误细节，如健康记录版本冲突差异 }
     User:
       type: object
       properties:
@@ -1239,6 +1248,8 @@ components:
         role: { type: string, enum: [admin, member] }
         status: { type: string, enum: [active, inactive] }
         relation: { type: string, nullable: true }
+        gender: { type: string, enum: [male, female], nullable: true, description: 仅家庭成员接口的 Session 请求返回，Bearer Token 省略 }
+        birthDate: { type: string, nullable: true, description: 公历出生日期，仅 Session 请求返回 }
     TaskCounts:
       type: object
       properties:

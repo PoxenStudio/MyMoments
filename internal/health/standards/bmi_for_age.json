@@ -1,0 +1,1406 @@
+{
+  "tableKey": "bmi_for_age",
+  "version": "1.0.0",
+  "effectiveDate": "2026-12-18",
+  "name": "0–<18 岁儿童青少年年龄别 BMI 标准界值表",
+  "ageRangeMonths": {
+    "minInclusive": 0,
+    "maxExclusive": 216
+  },
+  "bmiPrecision": {
+    "decimals": 1,
+    "rounding": "half_up"
+  },
+  "thresholdSemantics": {
+    "underweight": "BMI < underweightBelow 判为偏瘦（WS/T 423 对应 < -2SD；WS/T 456 对应合并轻度与中重度消瘦）",
+    "normal": "underweightBelow <= BMI < overweightMin 判为正常",
+    "overweight": "overweightMin <= BMI < obesityMin 判为超重",
+    "obese": "BMI >= obesityMin 判为肥胖",
+    "levels": {
+      "underweight": {
+        "label": "偏瘦",
+        "uiLevel": "attention"
+      },
+      "normal": {
+        "label": "正常",
+        "uiLevel": "normal"
+      },
+      "overweight": {
+        "label": "超重",
+        "uiLevel": "attention"
+      },
+      "obese": {
+        "label": "肥胖",
+        "uiLevel": "recheck"
+      }
+    }
+  },
+  "agePolicy": {
+    "under7": "0 <= 完成月龄 < 84 使用 WS/T 423-2022；取不大于完成月龄的最近一行：0–24月逐月，24–84月每3月一行，81月行适用于 81 <= 月龄 < 84。",
+    "age7to17": "84 <= 完成月龄 < 216 使用 WS/T 456-2014 + WS/T 586-2018；按半岁分组向下取组（floor(完成月龄/6)*6），覆盖 7.0～17.5 岁组。",
+    "age18plus": "完成月龄 >= 216（满 18 周岁）起使用 WS/T 428-2013 成人固定阈值，不在本表范围；18 岁生日当天即按成人阈值判定 BMI。"
+  },
+  "sourceDerivation": {
+    "WT423-2022": "underweightBelow = 表 B.9/B.10 的 -2SD；overweightMin = +1SD；obesityMin = +2SD；按表 3 将 消瘦/重度消瘦合并为偏瘦、肥胖/重度肥胖合并为肥胖。",
+    "WT456-2014+WT586-2018": "underweightBelow = 表 B.1 轻度消瘦上限 + 0.1（BMI 保留 1 位小数，<该值等价于 <= 轻度消瘦上限，合并轻度与中重度消瘦）；overweightMin/obesityMin = 表 1 的超重/肥胖界值。"
+  },
+  "sources": [
+    {
+      "id": "WS/T 423-2022",
+      "title": "7岁以下儿童生长标准",
+      "tables": [
+        "表3 儿童营养状况的标准差评价方法",
+        "表B.9 7岁以下男童年龄别BMI的标准差数值",
+        "表B.10 7岁以下女童年龄别BMI的标准差数值"
+      ],
+      "url": "https://www.nhc.gov.cn/wjw/c100311/202211/923e7646561d4b88b72da9097d4da4d5/files/1743494775650_75549.pdf"
+    },
+    {
+      "id": "WS/T 456-2014",
+      "title": "学龄儿童青少年营养不良筛查",
+      "tables": [
+        "表B.1 6岁～18岁男女学龄儿童青少年分年龄BMI筛查消瘦界值范围"
+      ],
+      "url": "https://www.ndcpa.gov.cn/doc/ucap/1625444428300685312/document/20230607/hx14JOcl.pdf"
+    },
+    {
+      "id": "WS/T 586-2018",
+      "title": "学龄儿童青少年超重与肥胖筛查",
+      "tables": [
+        "表1 6岁～18岁学龄儿童青少年性别年龄别BMI筛查超重与肥胖界值"
+      ],
+      "url": "https://www.ndcpa.gov.cn/jbkzzx/c100202/1666364400852602880/xzHOWXNG.pdf"
+    },
+    {
+      "id": "WS/T 428-2013",
+      "title": "成人体重判定",
+      "tables": [
+        "表1 成人体重分类"
+      ],
+      "note": "仅用于 >=18 周岁成人固定阈值：BMI<18.5 体重过低；18.5<=BMI<24.0 正常；24.0<=BMI<28.0 超重；BMI>=28.0 肥胖。",
+      "url": "https://wsbz.nhc.gov.cn/wsbzw/upload/StandardLibrary/76cfe3ee55e14889b3b342dd51192b81.pdf"
+    }
+  ],
+  "rows": [
+    {
+      "sex": "female",
+      "ageMinMonths": 0,
+      "ageMaxMonthsExclusive": 1,
+      "ageLabel": "0月",
+      "underweightBelow": "10.9",
+      "overweightMin": "14.2",
+      "obesityMin": "15.4",
+      "source": "WS/T 423-2022"
+    },
+    {
+      "sex": "female",
+      "ageMinMonths": 1,
+      "ageMaxMonthsExclusive": 2,
+      "ageLabel": "1月",
+      "underweightBelow": "12.6",
+      "overweightMin": "15.9",
+      "obesityMin": "17.3",
+      "source": "WS/T 423-2022"
+    },
+    {
+      "sex": "female",
+      "ageMinMonths": 2,
+      "ageMaxMonthsExclusive": 3,
+      "ageLabel": "2月",
+      "underweightBelow": "13.7",
+      "overweightMin": "17.5",
+      "obesityMin": "19.1",
+      "source": "WS/T 423-2022"
+    },
+    {
+      "sex": "female",
+      "ageMinMonths": 3,
+      "ageMaxMonthsExclusive": 4,
+      "ageLabel": "3月",
+      "underweightBelow": "14.3",
+      "overweightMin": "18.3",
+      "obesityMin": "20.0",
+      "source": "WS/T 423-2022"
+    },
+    {
+      "sex": "female",
+      "ageMinMonths": 4,
+      "ageMaxMonthsExclusive": 5,
+      "ageLabel": "4月",
+      "underweightBelow": "14.6",
+      "overweightMin": "18.6",
+      "obesityMin": "20.5",
+      "source": "WS/T 423-2022"
+    },
+    {
+      "sex": "female",
+      "ageMinMonths": 5,
+      "ageMaxMonthsExclusive": 6,
+      "ageLabel": "5月",
+      "underweightBelow": "14.7",
+      "overweightMin": "18.8",
+      "obesityMin": "20.7",
+      "source": "WS/T 423-2022"
+    },
+    {
+      "sex": "female",
+      "ageMinMonths": 6,
+      "ageMaxMonthsExclusive": 7,
+      "ageLabel": "6月",
+      "underweightBelow": "14.8",
+      "overweightMin": "18.9",
+      "obesityMin": "20.8",
+      "source": "WS/T 423-2022"
+    },
+    {
+      "sex": "female",
+      "ageMinMonths": 7,
+      "ageMaxMonthsExclusive": 8,
+      "ageLabel": "7月",
+      "underweightBelow": "14.8",
+      "overweightMin": "18.9",
+      "obesityMin": "20.7",
+      "source": "WS/T 423-2022"
+    },
+    {
+      "sex": "female",
+      "ageMinMonths": 8,
+      "ageMaxMonthsExclusive": 9,
+      "ageLabel": "8月",
+      "underweightBelow": "14.7",
+      "overweightMin": "18.8",
+      "obesityMin": "20.6",
+      "source": "WS/T 423-2022"
+    },
+    {
+      "sex": "female",
+      "ageMinMonths": 9,
+      "ageMaxMonthsExclusive": 10,
+      "ageLabel": "9月",
+      "underweightBelow": "14.6",
+      "overweightMin": "18.6",
+      "obesityMin": "20.4",
+      "source": "WS/T 423-2022"
+    },
+    {
+      "sex": "female",
+      "ageMinMonths": 10,
+      "ageMaxMonthsExclusive": 11,
+      "ageLabel": "10月",
+      "underweightBelow": "14.6",
+      "overweightMin": "18.4",
+      "obesityMin": "20.2",
+      "source": "WS/T 423-2022"
+    },
+    {
+      "sex": "female",
+      "ageMinMonths": 11,
+      "ageMaxMonthsExclusive": 12,
+      "ageLabel": "11月",
+      "underweightBelow": "14.5",
+      "overweightMin": "18.3",
+      "obesityMin": "20.0",
+      "source": "WS/T 423-2022"
+    },
+    {
+      "sex": "female",
+      "ageMinMonths": 12,
+      "ageMaxMonthsExclusive": 13,
+      "ageLabel": "1岁",
+      "underweightBelow": "14.4",
+      "overweightMin": "18.1",
+      "obesityMin": "19.8",
+      "source": "WS/T 423-2022"
+    },
+    {
+      "sex": "female",
+      "ageMinMonths": 13,
+      "ageMaxMonthsExclusive": 14,
+      "ageLabel": "1岁1月",
+      "underweightBelow": "14.3",
+      "overweightMin": "17.9",
+      "obesityMin": "19.6",
+      "source": "WS/T 423-2022"
+    },
+    {
+      "sex": "female",
+      "ageMinMonths": 14,
+      "ageMaxMonthsExclusive": 15,
+      "ageLabel": "1岁2月",
+      "underweightBelow": "14.2",
+      "overweightMin": "17.8",
+      "obesityMin": "19.4",
+      "source": "WS/T 423-2022"
+    },
+    {
+      "sex": "female",
+      "ageMinMonths": 15,
+      "ageMaxMonthsExclusive": 16,
+      "ageLabel": "1岁3月",
+      "underweightBelow": "14.1",
+      "overweightMin": "17.6",
+      "obesityMin": "19.2",
+      "source": "WS/T 423-2022"
+    },
+    {
+      "sex": "female",
+      "ageMinMonths": 16,
+      "ageMaxMonthsExclusive": 17,
+      "ageLabel": "1岁4月",
+      "underweightBelow": "14.0",
+      "overweightMin": "17.5",
+      "obesityMin": "19.1",
+      "source": "WS/T 423-2022"
+    },
+    {
+      "sex": "female",
+      "ageMinMonths": 17,
+      "ageMaxMonthsExclusive": 18,
+      "ageLabel": "1岁5月",
+      "underweightBelow": "13.9",
+      "overweightMin": "17.4",
+      "obesityMin": "18.9",
+      "source": "WS/T 423-2022"
+    },
+    {
+      "sex": "female",
+      "ageMinMonths": 18,
+      "ageMaxMonthsExclusive": 19,
+      "ageLabel": "1岁6月",
+      "underweightBelow": "13.8",
+      "overweightMin": "17.3",
+      "obesityMin": "18.8",
+      "source": "WS/T 423-2022"
+    },
+    {
+      "sex": "female",
+      "ageMinMonths": 19,
+      "ageMaxMonthsExclusive": 20,
+      "ageLabel": "1岁7月",
+      "underweightBelow": "13.8",
+      "overweightMin": "17.2",
+      "obesityMin": "18.7",
+      "source": "WS/T 423-2022"
+    },
+    {
+      "sex": "female",
+      "ageMinMonths": 20,
+      "ageMaxMonthsExclusive": 21,
+      "ageLabel": "1岁8月",
+      "underweightBelow": "13.7",
+      "overweightMin": "17.1",
+      "obesityMin": "18.6",
+      "source": "WS/T 423-2022"
+    },
+    {
+      "sex": "female",
+      "ageMinMonths": 21,
+      "ageMaxMonthsExclusive": 22,
+      "ageLabel": "1岁9月",
+      "underweightBelow": "13.7",
+      "overweightMin": "17.0",
+      "obesityMin": "18.5",
+      "source": "WS/T 423-2022"
+    },
+    {
+      "sex": "female",
+      "ageMinMonths": 22,
+      "ageMaxMonthsExclusive": 23,
+      "ageLabel": "1岁10月",
+      "underweightBelow": "13.6",
+      "overweightMin": "16.9",
+      "obesityMin": "18.4",
+      "source": "WS/T 423-2022"
+    },
+    {
+      "sex": "female",
+      "ageMinMonths": 23,
+      "ageMaxMonthsExclusive": 24,
+      "ageLabel": "1岁11月",
+      "underweightBelow": "13.5",
+      "overweightMin": "16.8",
+      "obesityMin": "18.3",
+      "source": "WS/T 423-2022"
+    },
+    {
+      "sex": "female",
+      "ageMinMonths": 24,
+      "ageMaxMonthsExclusive": 27,
+      "ageLabel": "2岁",
+      "underweightBelow": "13.7",
+      "overweightMin": "17.0",
+      "obesityMin": "18.6",
+      "source": "WS/T 423-2022"
+    },
+    {
+      "sex": "female",
+      "ageMinMonths": 27,
+      "ageMaxMonthsExclusive": 30,
+      "ageLabel": "2岁3月",
+      "underweightBelow": "13.6",
+      "overweightMin": "16.9",
+      "obesityMin": "18.4",
+      "source": "WS/T 423-2022"
+    },
+    {
+      "sex": "female",
+      "ageMinMonths": 30,
+      "ageMaxMonthsExclusive": 33,
+      "ageLabel": "2岁6月",
+      "underweightBelow": "13.5",
+      "overweightMin": "16.7",
+      "obesityMin": "18.2",
+      "source": "WS/T 423-2022"
+    },
+    {
+      "sex": "female",
+      "ageMinMonths": 33,
+      "ageMaxMonthsExclusive": 36,
+      "ageLabel": "2岁9月",
+      "underweightBelow": "13.4",
+      "overweightMin": "16.6",
+      "obesityMin": "18.1",
+      "source": "WS/T 423-2022"
+    },
+    {
+      "sex": "female",
+      "ageMinMonths": 36,
+      "ageMaxMonthsExclusive": 39,
+      "ageLabel": "3岁",
+      "underweightBelow": "13.3",
+      "overweightMin": "16.5",
+      "obesityMin": "18.1",
+      "source": "WS/T 423-2022"
+    },
+    {
+      "sex": "female",
+      "ageMinMonths": 39,
+      "ageMaxMonthsExclusive": 42,
+      "ageLabel": "3岁3月",
+      "underweightBelow": "13.2",
+      "overweightMin": "16.5",
+      "obesityMin": "18.0",
+      "source": "WS/T 423-2022"
+    },
+    {
+      "sex": "female",
+      "ageMinMonths": 42,
+      "ageMaxMonthsExclusive": 45,
+      "ageLabel": "3岁6月",
+      "underweightBelow": "13.2",
+      "overweightMin": "16.5",
+      "obesityMin": "18.0",
+      "source": "WS/T 423-2022"
+    },
+    {
+      "sex": "female",
+      "ageMinMonths": 45,
+      "ageMaxMonthsExclusive": 48,
+      "ageLabel": "3岁9月",
+      "underweightBelow": "13.1",
+      "overweightMin": "16.4",
+      "obesityMin": "18.0",
+      "source": "WS/T 423-2022"
+    },
+    {
+      "sex": "female",
+      "ageMinMonths": 48,
+      "ageMaxMonthsExclusive": 51,
+      "ageLabel": "4岁",
+      "underweightBelow": "13.0",
+      "overweightMin": "16.4",
+      "obesityMin": "18.0",
+      "source": "WS/T 423-2022"
+    },
+    {
+      "sex": "female",
+      "ageMinMonths": 51,
+      "ageMaxMonthsExclusive": 54,
+      "ageLabel": "4岁3月",
+      "underweightBelow": "13.0",
+      "overweightMin": "16.4",
+      "obesityMin": "18.0",
+      "source": "WS/T 423-2022"
+    },
+    {
+      "sex": "female",
+      "ageMinMonths": 54,
+      "ageMaxMonthsExclusive": 57,
+      "ageLabel": "4岁6月",
+      "underweightBelow": "12.9",
+      "overweightMin": "16.4",
+      "obesityMin": "18.1",
+      "source": "WS/T 423-2022"
+    },
+    {
+      "sex": "female",
+      "ageMinMonths": 57,
+      "ageMaxMonthsExclusive": 60,
+      "ageLabel": "4岁9月",
+      "underweightBelow": "12.9",
+      "overweightMin": "16.4",
+      "obesityMin": "18.1",
+      "source": "WS/T 423-2022"
+    },
+    {
+      "sex": "female",
+      "ageMinMonths": 60,
+      "ageMaxMonthsExclusive": 63,
+      "ageLabel": "5岁",
+      "underweightBelow": "12.9",
+      "overweightMin": "16.4",
+      "obesityMin": "18.2",
+      "source": "WS/T 423-2022"
+    },
+    {
+      "sex": "female",
+      "ageMinMonths": 63,
+      "ageMaxMonthsExclusive": 66,
+      "ageLabel": "5岁3月",
+      "underweightBelow": "12.8",
+      "overweightMin": "16.4",
+      "obesityMin": "18.3",
+      "source": "WS/T 423-2022"
+    },
+    {
+      "sex": "female",
+      "ageMinMonths": 66,
+      "ageMaxMonthsExclusive": 69,
+      "ageLabel": "5岁6月",
+      "underweightBelow": "12.8",
+      "overweightMin": "16.5",
+      "obesityMin": "18.4",
+      "source": "WS/T 423-2022"
+    },
+    {
+      "sex": "female",
+      "ageMinMonths": 69,
+      "ageMaxMonthsExclusive": 72,
+      "ageLabel": "5岁9月",
+      "underweightBelow": "12.8",
+      "overweightMin": "16.5",
+      "obesityMin": "18.4",
+      "source": "WS/T 423-2022"
+    },
+    {
+      "sex": "female",
+      "ageMinMonths": 72,
+      "ageMaxMonthsExclusive": 75,
+      "ageLabel": "6岁",
+      "underweightBelow": "12.7",
+      "overweightMin": "16.6",
+      "obesityMin": "18.5",
+      "source": "WS/T 423-2022"
+    },
+    {
+      "sex": "female",
+      "ageMinMonths": 75,
+      "ageMaxMonthsExclusive": 78,
+      "ageLabel": "6岁3月",
+      "underweightBelow": "12.7",
+      "overweightMin": "16.6",
+      "obesityMin": "18.6",
+      "source": "WS/T 423-2022"
+    },
+    {
+      "sex": "female",
+      "ageMinMonths": 78,
+      "ageMaxMonthsExclusive": 81,
+      "ageLabel": "6岁6月",
+      "underweightBelow": "12.7",
+      "overweightMin": "16.6",
+      "obesityMin": "18.7",
+      "source": "WS/T 423-2022"
+    },
+    {
+      "sex": "female",
+      "ageMinMonths": 81,
+      "ageMaxMonthsExclusive": 84,
+      "ageLabel": "6岁9月",
+      "underweightBelow": "12.7",
+      "overweightMin": "16.7",
+      "obesityMin": "18.8",
+      "source": "WS/T 423-2022"
+    },
+    {
+      "sex": "female",
+      "ageMinMonths": 84,
+      "ageMaxMonthsExclusive": 90,
+      "ageLabel": "7.0岁",
+      "underweightBelow": "13.5",
+      "overweightMin": "16.8",
+      "obesityMin": "18.5",
+      "source": "WS/T 456-2014+WS/T 586-2018"
+    },
+    {
+      "sex": "female",
+      "ageMinMonths": 90,
+      "ageMaxMonthsExclusive": 96,
+      "ageLabel": "7.5岁",
+      "underweightBelow": "13.6",
+      "overweightMin": "17.2",
+      "obesityMin": "19.0",
+      "source": "WS/T 456-2014+WS/T 586-2018"
+    },
+    {
+      "sex": "female",
+      "ageMinMonths": 96,
+      "ageMaxMonthsExclusive": 102,
+      "ageLabel": "8.0岁",
+      "underweightBelow": "13.7",
+      "overweightMin": "17.6",
+      "obesityMin": "19.4",
+      "source": "WS/T 456-2014+WS/T 586-2018"
+    },
+    {
+      "sex": "female",
+      "ageMinMonths": 102,
+      "ageMaxMonthsExclusive": 108,
+      "ageLabel": "8.5岁",
+      "underweightBelow": "13.8",
+      "overweightMin": "18.1",
+      "obesityMin": "19.9",
+      "source": "WS/T 456-2014+WS/T 586-2018"
+    },
+    {
+      "sex": "female",
+      "ageMinMonths": 108,
+      "ageMaxMonthsExclusive": 114,
+      "ageLabel": "9.0岁",
+      "underweightBelow": "13.9",
+      "overweightMin": "18.5",
+      "obesityMin": "20.4",
+      "source": "WS/T 456-2014+WS/T 586-2018"
+    },
+    {
+      "sex": "female",
+      "ageMinMonths": 114,
+      "ageMaxMonthsExclusive": 120,
+      "ageLabel": "9.5岁",
+      "underweightBelow": "14.0",
+      "overweightMin": "19.0",
+      "obesityMin": "21.0",
+      "source": "WS/T 456-2014+WS/T 586-2018"
+    },
+    {
+      "sex": "female",
+      "ageMinMonths": 120,
+      "ageMaxMonthsExclusive": 126,
+      "ageLabel": "10.0岁",
+      "underweightBelow": "14.1",
+      "overweightMin": "19.5",
+      "obesityMin": "21.5",
+      "source": "WS/T 456-2014+WS/T 586-2018"
+    },
+    {
+      "sex": "female",
+      "ageMinMonths": 126,
+      "ageMaxMonthsExclusive": 132,
+      "ageLabel": "10.5岁",
+      "underweightBelow": "14.2",
+      "overweightMin": "20.0",
+      "obesityMin": "22.1",
+      "source": "WS/T 456-2014+WS/T 586-2018"
+    },
+    {
+      "sex": "female",
+      "ageMinMonths": 132,
+      "ageMaxMonthsExclusive": 138,
+      "ageLabel": "11.0岁",
+      "underweightBelow": "14.4",
+      "overweightMin": "20.5",
+      "obesityMin": "22.7",
+      "source": "WS/T 456-2014+WS/T 586-2018"
+    },
+    {
+      "sex": "female",
+      "ageMinMonths": 138,
+      "ageMaxMonthsExclusive": 144,
+      "ageLabel": "11.5岁",
+      "underweightBelow": "14.6",
+      "overweightMin": "21.1",
+      "obesityMin": "23.3",
+      "source": "WS/T 456-2014+WS/T 586-2018"
+    },
+    {
+      "sex": "female",
+      "ageMinMonths": 144,
+      "ageMaxMonthsExclusive": 150,
+      "ageLabel": "12.0岁",
+      "underweightBelow": "14.8",
+      "overweightMin": "21.5",
+      "obesityMin": "23.9",
+      "source": "WS/T 456-2014+WS/T 586-2018"
+    },
+    {
+      "sex": "female",
+      "ageMinMonths": 150,
+      "ageMaxMonthsExclusive": 156,
+      "ageLabel": "12.5岁",
+      "underweightBelow": "15.0",
+      "overweightMin": "21.9",
+      "obesityMin": "24.5",
+      "source": "WS/T 456-2014+WS/T 586-2018"
+    },
+    {
+      "sex": "female",
+      "ageMinMonths": 156,
+      "ageMaxMonthsExclusive": 162,
+      "ageLabel": "13.0岁",
+      "underweightBelow": "15.4",
+      "overweightMin": "22.2",
+      "obesityMin": "25.0",
+      "source": "WS/T 456-2014+WS/T 586-2018"
+    },
+    {
+      "sex": "female",
+      "ageMinMonths": 162,
+      "ageMaxMonthsExclusive": 168,
+      "ageLabel": "13.5岁",
+      "underweightBelow": "15.7",
+      "overweightMin": "22.6",
+      "obesityMin": "25.6",
+      "source": "WS/T 456-2014+WS/T 586-2018"
+    },
+    {
+      "sex": "female",
+      "ageMinMonths": 168,
+      "ageMaxMonthsExclusive": 174,
+      "ageLabel": "14.0岁",
+      "underweightBelow": "16.1",
+      "overweightMin": "22.8",
+      "obesityMin": "25.9",
+      "source": "WS/T 456-2014+WS/T 586-2018"
+    },
+    {
+      "sex": "female",
+      "ageMinMonths": 174,
+      "ageMaxMonthsExclusive": 180,
+      "ageLabel": "14.5岁",
+      "underweightBelow": "16.4",
+      "overweightMin": "23.0",
+      "obesityMin": "26.3",
+      "source": "WS/T 456-2014+WS/T 586-2018"
+    },
+    {
+      "sex": "female",
+      "ageMinMonths": 180,
+      "ageMaxMonthsExclusive": 186,
+      "ageLabel": "15.0岁",
+      "underweightBelow": "16.7",
+      "overweightMin": "23.2",
+      "obesityMin": "26.6",
+      "source": "WS/T 456-2014+WS/T 586-2018"
+    },
+    {
+      "sex": "female",
+      "ageMinMonths": 186,
+      "ageMaxMonthsExclusive": 192,
+      "ageLabel": "15.5岁",
+      "underweightBelow": "16.9",
+      "overweightMin": "23.4",
+      "obesityMin": "26.9",
+      "source": "WS/T 456-2014+WS/T 586-2018"
+    },
+    {
+      "sex": "female",
+      "ageMinMonths": 192,
+      "ageMaxMonthsExclusive": 198,
+      "ageLabel": "16.0岁",
+      "underweightBelow": "17.1",
+      "overweightMin": "23.6",
+      "obesityMin": "27.1",
+      "source": "WS/T 456-2014+WS/T 586-2018"
+    },
+    {
+      "sex": "female",
+      "ageMinMonths": 198,
+      "ageMaxMonthsExclusive": 204,
+      "ageLabel": "16.5岁",
+      "underweightBelow": "17.2",
+      "overweightMin": "23.7",
+      "obesityMin": "27.4",
+      "source": "WS/T 456-2014+WS/T 586-2018"
+    },
+    {
+      "sex": "female",
+      "ageMinMonths": 204,
+      "ageMaxMonthsExclusive": 210,
+      "ageLabel": "17.0岁",
+      "underweightBelow": "17.3",
+      "overweightMin": "23.8",
+      "obesityMin": "27.6",
+      "source": "WS/T 456-2014+WS/T 586-2018"
+    },
+    {
+      "sex": "female",
+      "ageMinMonths": 210,
+      "ageMaxMonthsExclusive": 216,
+      "ageLabel": "17.5岁",
+      "underweightBelow": "17.4",
+      "overweightMin": "23.9",
+      "obesityMin": "27.8",
+      "source": "WS/T 456-2014+WS/T 586-2018"
+    },
+    {
+      "sex": "male",
+      "ageMinMonths": 0,
+      "ageMaxMonthsExclusive": 1,
+      "ageLabel": "0月",
+      "underweightBelow": "11.1",
+      "overweightMin": "14.4",
+      "obesityMin": "15.7",
+      "source": "WS/T 423-2022"
+    },
+    {
+      "sex": "male",
+      "ageMinMonths": 1,
+      "ageMaxMonthsExclusive": 2,
+      "ageLabel": "1月",
+      "underweightBelow": "12.9",
+      "overweightMin": "16.4",
+      "obesityMin": "17.7",
+      "source": "WS/T 423-2022"
+    },
+    {
+      "sex": "male",
+      "ageMinMonths": 2,
+      "ageMaxMonthsExclusive": 3,
+      "ageLabel": "2月",
+      "underweightBelow": "14.2",
+      "overweightMin": "18.1",
+      "obesityMin": "19.7",
+      "source": "WS/T 423-2022"
+    },
+    {
+      "sex": "male",
+      "ageMinMonths": 3,
+      "ageMaxMonthsExclusive": 4,
+      "ageLabel": "3月",
+      "underweightBelow": "14.8",
+      "overweightMin": "19.0",
+      "obesityMin": "20.8",
+      "source": "WS/T 423-2022"
+    },
+    {
+      "sex": "male",
+      "ageMinMonths": 4,
+      "ageMaxMonthsExclusive": 5,
+      "ageLabel": "4月",
+      "underweightBelow": "15.0",
+      "overweightMin": "19.4",
+      "obesityMin": "21.2",
+      "source": "WS/T 423-2022"
+    },
+    {
+      "sex": "male",
+      "ageMinMonths": 5,
+      "ageMaxMonthsExclusive": 6,
+      "ageLabel": "5月",
+      "underweightBelow": "15.1",
+      "overweightMin": "19.5",
+      "obesityMin": "21.4",
+      "source": "WS/T 423-2022"
+    },
+    {
+      "sex": "male",
+      "ageMinMonths": 6,
+      "ageMaxMonthsExclusive": 7,
+      "ageLabel": "6月",
+      "underweightBelow": "15.2",
+      "overweightMin": "19.5",
+      "obesityMin": "21.4",
+      "source": "WS/T 423-2022"
+    },
+    {
+      "sex": "male",
+      "ageMinMonths": 7,
+      "ageMaxMonthsExclusive": 8,
+      "ageLabel": "7月",
+      "underweightBelow": "15.2",
+      "overweightMin": "19.4",
+      "obesityMin": "21.3",
+      "source": "WS/T 423-2022"
+    },
+    {
+      "sex": "male",
+      "ageMinMonths": 8,
+      "ageMaxMonthsExclusive": 9,
+      "ageLabel": "8月",
+      "underweightBelow": "15.1",
+      "overweightMin": "19.3",
+      "obesityMin": "21.1",
+      "source": "WS/T 423-2022"
+    },
+    {
+      "sex": "male",
+      "ageMinMonths": 9,
+      "ageMaxMonthsExclusive": 10,
+      "ageLabel": "9月",
+      "underweightBelow": "15.1",
+      "overweightMin": "19.1",
+      "obesityMin": "20.9",
+      "source": "WS/T 423-2022"
+    },
+    {
+      "sex": "male",
+      "ageMinMonths": 10,
+      "ageMaxMonthsExclusive": 11,
+      "ageLabel": "10月",
+      "underweightBelow": "15.0",
+      "overweightMin": "19.0",
+      "obesityMin": "20.7",
+      "source": "WS/T 423-2022"
+    },
+    {
+      "sex": "male",
+      "ageMinMonths": 11,
+      "ageMaxMonthsExclusive": 12,
+      "ageLabel": "11月",
+      "underweightBelow": "14.9",
+      "overweightMin": "18.8",
+      "obesityMin": "20.5",
+      "source": "WS/T 423-2022"
+    },
+    {
+      "sex": "male",
+      "ageMinMonths": 12,
+      "ageMaxMonthsExclusive": 13,
+      "ageLabel": "1岁",
+      "underweightBelow": "14.8",
+      "overweightMin": "18.6",
+      "obesityMin": "20.3",
+      "source": "WS/T 423-2022"
+    },
+    {
+      "sex": "male",
+      "ageMinMonths": 13,
+      "ageMaxMonthsExclusive": 14,
+      "ageLabel": "1岁1月",
+      "underweightBelow": "14.7",
+      "overweightMin": "18.4",
+      "obesityMin": "20.1",
+      "source": "WS/T 423-2022"
+    },
+    {
+      "sex": "male",
+      "ageMinMonths": 14,
+      "ageMaxMonthsExclusive": 15,
+      "ageLabel": "1岁2月",
+      "underweightBelow": "14.6",
+      "overweightMin": "18.3",
+      "obesityMin": "19.9",
+      "source": "WS/T 423-2022"
+    },
+    {
+      "sex": "male",
+      "ageMinMonths": 15,
+      "ageMaxMonthsExclusive": 16,
+      "ageLabel": "1岁3月",
+      "underweightBelow": "14.5",
+      "overweightMin": "18.1",
+      "obesityMin": "19.7",
+      "source": "WS/T 423-2022"
+    },
+    {
+      "sex": "male",
+      "ageMinMonths": 16,
+      "ageMaxMonthsExclusive": 17,
+      "ageLabel": "1岁4月",
+      "underweightBelow": "14.4",
+      "overweightMin": "18.0",
+      "obesityMin": "19.6",
+      "source": "WS/T 423-2022"
+    },
+    {
+      "sex": "male",
+      "ageMinMonths": 17,
+      "ageMaxMonthsExclusive": 18,
+      "ageLabel": "1岁5月",
+      "underweightBelow": "14.3",
+      "overweightMin": "17.8",
+      "obesityMin": "19.4",
+      "source": "WS/T 423-2022"
+    },
+    {
+      "sex": "male",
+      "ageMinMonths": 18,
+      "ageMaxMonthsExclusive": 19,
+      "ageLabel": "1岁6月",
+      "underweightBelow": "14.2",
+      "overweightMin": "17.7",
+      "obesityMin": "19.3",
+      "source": "WS/T 423-2022"
+    },
+    {
+      "sex": "male",
+      "ageMinMonths": 19,
+      "ageMaxMonthsExclusive": 20,
+      "ageLabel": "1岁7月",
+      "underweightBelow": "14.1",
+      "overweightMin": "17.6",
+      "obesityMin": "19.2",
+      "source": "WS/T 423-2022"
+    },
+    {
+      "sex": "male",
+      "ageMinMonths": 20,
+      "ageMaxMonthsExclusive": 21,
+      "ageLabel": "1岁8月",
+      "underweightBelow": "14.1",
+      "overweightMin": "17.5",
+      "obesityMin": "19.1",
+      "source": "WS/T 423-2022"
+    },
+    {
+      "sex": "male",
+      "ageMinMonths": 21,
+      "ageMaxMonthsExclusive": 22,
+      "ageLabel": "1岁9月",
+      "underweightBelow": "14.0",
+      "overweightMin": "17.4",
+      "obesityMin": "19.0",
+      "source": "WS/T 423-2022"
+    },
+    {
+      "sex": "male",
+      "ageMinMonths": 22,
+      "ageMaxMonthsExclusive": 23,
+      "ageLabel": "1岁10月",
+      "underweightBelow": "13.9",
+      "overweightMin": "17.3",
+      "obesityMin": "18.9",
+      "source": "WS/T 423-2022"
+    },
+    {
+      "sex": "male",
+      "ageMinMonths": 23,
+      "ageMaxMonthsExclusive": 24,
+      "ageLabel": "1岁11月",
+      "underweightBelow": "13.9",
+      "overweightMin": "17.2",
+      "obesityMin": "18.8",
+      "source": "WS/T 423-2022"
+    },
+    {
+      "sex": "male",
+      "ageMinMonths": 24,
+      "ageMaxMonthsExclusive": 27,
+      "ageLabel": "2岁",
+      "underweightBelow": "14.0",
+      "overweightMin": "17.4",
+      "obesityMin": "19.0",
+      "source": "WS/T 423-2022"
+    },
+    {
+      "sex": "male",
+      "ageMinMonths": 27,
+      "ageMaxMonthsExclusive": 30,
+      "ageLabel": "2岁3月",
+      "underweightBelow": "13.9",
+      "overweightMin": "17.2",
+      "obesityMin": "18.8",
+      "source": "WS/T 423-2022"
+    },
+    {
+      "sex": "male",
+      "ageMinMonths": 30,
+      "ageMaxMonthsExclusive": 33,
+      "ageLabel": "2岁6月",
+      "underweightBelow": "13.7",
+      "overweightMin": "17.0",
+      "obesityMin": "18.6",
+      "source": "WS/T 423-2022"
+    },
+    {
+      "sex": "male",
+      "ageMinMonths": 33,
+      "ageMaxMonthsExclusive": 36,
+      "ageLabel": "2岁9月",
+      "underweightBelow": "13.6",
+      "overweightMin": "16.9",
+      "obesityMin": "18.4",
+      "source": "WS/T 423-2022"
+    },
+    {
+      "sex": "male",
+      "ageMinMonths": 36,
+      "ageMaxMonthsExclusive": 39,
+      "ageLabel": "3岁",
+      "underweightBelow": "13.6",
+      "overweightMin": "16.8",
+      "obesityMin": "18.3",
+      "source": "WS/T 423-2022"
+    },
+    {
+      "sex": "male",
+      "ageMinMonths": 39,
+      "ageMaxMonthsExclusive": 42,
+      "ageLabel": "3岁3月",
+      "underweightBelow": "13.5",
+      "overweightMin": "16.7",
+      "obesityMin": "18.2",
+      "source": "WS/T 423-2022"
+    },
+    {
+      "sex": "male",
+      "ageMinMonths": 42,
+      "ageMaxMonthsExclusive": 45,
+      "ageLabel": "3岁6月",
+      "underweightBelow": "13.4",
+      "overweightMin": "16.6",
+      "obesityMin": "18.1",
+      "source": "WS/T 423-2022"
+    },
+    {
+      "sex": "male",
+      "ageMinMonths": 45,
+      "ageMaxMonthsExclusive": 48,
+      "ageLabel": "3岁9月",
+      "underweightBelow": "13.4",
+      "overweightMin": "16.6",
+      "obesityMin": "18.1",
+      "source": "WS/T 423-2022"
+    },
+    {
+      "sex": "male",
+      "ageMinMonths": 48,
+      "ageMaxMonthsExclusive": 51,
+      "ageLabel": "4岁",
+      "underweightBelow": "13.3",
+      "overweightMin": "16.6",
+      "obesityMin": "18.1",
+      "source": "WS/T 423-2022"
+    },
+    {
+      "sex": "male",
+      "ageMinMonths": 51,
+      "ageMaxMonthsExclusive": 54,
+      "ageLabel": "4岁3月",
+      "underweightBelow": "13.3",
+      "overweightMin": "16.6",
+      "obesityMin": "18.2",
+      "source": "WS/T 423-2022"
+    },
+    {
+      "sex": "male",
+      "ageMinMonths": 54,
+      "ageMaxMonthsExclusive": 57,
+      "ageLabel": "4岁6月",
+      "underweightBelow": "13.3",
+      "overweightMin": "16.6",
+      "obesityMin": "18.2",
+      "source": "WS/T 423-2022"
+    },
+    {
+      "sex": "male",
+      "ageMinMonths": 57,
+      "ageMaxMonthsExclusive": 60,
+      "ageLabel": "4岁9月",
+      "underweightBelow": "13.2",
+      "overweightMin": "16.6",
+      "obesityMin": "18.3",
+      "source": "WS/T 423-2022"
+    },
+    {
+      "sex": "male",
+      "ageMinMonths": 60,
+      "ageMaxMonthsExclusive": 63,
+      "ageLabel": "5岁",
+      "underweightBelow": "13.2",
+      "overweightMin": "16.7",
+      "obesityMin": "18.4",
+      "source": "WS/T 423-2022"
+    },
+    {
+      "sex": "male",
+      "ageMinMonths": 63,
+      "ageMaxMonthsExclusive": 66,
+      "ageLabel": "5岁3月",
+      "underweightBelow": "13.1",
+      "overweightMin": "16.7",
+      "obesityMin": "18.6",
+      "source": "WS/T 423-2022"
+    },
+    {
+      "sex": "male",
+      "ageMinMonths": 66,
+      "ageMaxMonthsExclusive": 69,
+      "ageLabel": "5岁6月",
+      "underweightBelow": "13.1",
+      "overweightMin": "16.8",
+      "obesityMin": "18.7",
+      "source": "WS/T 423-2022"
+    },
+    {
+      "sex": "male",
+      "ageMinMonths": 69,
+      "ageMaxMonthsExclusive": 72,
+      "ageLabel": "5岁9月",
+      "underweightBelow": "13.1",
+      "overweightMin": "16.9",
+      "obesityMin": "18.9",
+      "source": "WS/T 423-2022"
+    },
+    {
+      "sex": "male",
+      "ageMinMonths": 72,
+      "ageMaxMonthsExclusive": 75,
+      "ageLabel": "6岁",
+      "underweightBelow": "13.1",
+      "overweightMin": "17.0",
+      "obesityMin": "19.1",
+      "source": "WS/T 423-2022"
+    },
+    {
+      "sex": "male",
+      "ageMinMonths": 75,
+      "ageMaxMonthsExclusive": 78,
+      "ageLabel": "6岁3月",
+      "underweightBelow": "13.0",
+      "overweightMin": "17.1",
+      "obesityMin": "19.3",
+      "source": "WS/T 423-2022"
+    },
+    {
+      "sex": "male",
+      "ageMinMonths": 78,
+      "ageMaxMonthsExclusive": 81,
+      "ageLabel": "6岁6月",
+      "underweightBelow": "13.0",
+      "overweightMin": "17.2",
+      "obesityMin": "19.5",
+      "source": "WS/T 423-2022"
+    },
+    {
+      "sex": "male",
+      "ageMinMonths": 81,
+      "ageMaxMonthsExclusive": 84,
+      "ageLabel": "6岁9月",
+      "underweightBelow": "13.0",
+      "overweightMin": "17.2",
+      "obesityMin": "19.7",
+      "source": "WS/T 423-2022"
+    },
+    {
+      "sex": "male",
+      "ageMinMonths": 84,
+      "ageMaxMonthsExclusive": 90,
+      "ageLabel": "7.0岁",
+      "underweightBelow": "14.0",
+      "overweightMin": "17.0",
+      "obesityMin": "18.7",
+      "source": "WS/T 456-2014+WS/T 586-2018"
+    },
+    {
+      "sex": "male",
+      "ageMinMonths": 90,
+      "ageMaxMonthsExclusive": 96,
+      "ageLabel": "7.5岁",
+      "underweightBelow": "14.0",
+      "overweightMin": "17.4",
+      "obesityMin": "19.2",
+      "source": "WS/T 456-2014+WS/T 586-2018"
+    },
+    {
+      "sex": "male",
+      "ageMinMonths": 96,
+      "ageMaxMonthsExclusive": 102,
+      "ageLabel": "8.0岁",
+      "underweightBelow": "14.1",
+      "overweightMin": "17.8",
+      "obesityMin": "19.7",
+      "source": "WS/T 456-2014+WS/T 586-2018"
+    },
+    {
+      "sex": "male",
+      "ageMinMonths": 102,
+      "ageMaxMonthsExclusive": 108,
+      "ageLabel": "8.5岁",
+      "underweightBelow": "14.1",
+      "overweightMin": "18.1",
+      "obesityMin": "20.3",
+      "source": "WS/T 456-2014+WS/T 586-2018"
+    },
+    {
+      "sex": "male",
+      "ageMinMonths": 108,
+      "ageMaxMonthsExclusive": 114,
+      "ageLabel": "9.0岁",
+      "underweightBelow": "14.2",
+      "overweightMin": "18.5",
+      "obesityMin": "20.8",
+      "source": "WS/T 456-2014+WS/T 586-2018"
+    },
+    {
+      "sex": "male",
+      "ageMinMonths": 114,
+      "ageMaxMonthsExclusive": 120,
+      "ageLabel": "9.5岁",
+      "underweightBelow": "14.3",
+      "overweightMin": "18.9",
+      "obesityMin": "21.4",
+      "source": "WS/T 456-2014+WS/T 586-2018"
+    },
+    {
+      "sex": "male",
+      "ageMinMonths": 120,
+      "ageMaxMonthsExclusive": 126,
+      "ageLabel": "10.0岁",
+      "underweightBelow": "14.5",
+      "overweightMin": "19.2",
+      "obesityMin": "21.9",
+      "source": "WS/T 456-2014+WS/T 586-2018"
+    },
+    {
+      "sex": "male",
+      "ageMinMonths": 126,
+      "ageMaxMonthsExclusive": 132,
+      "ageLabel": "10.5岁",
+      "underweightBelow": "14.7",
+      "overweightMin": "19.6",
+      "obesityMin": "22.5",
+      "source": "WS/T 456-2014+WS/T 586-2018"
+    },
+    {
+      "sex": "male",
+      "ageMinMonths": 132,
+      "ageMaxMonthsExclusive": 138,
+      "ageLabel": "11.0岁",
+      "underweightBelow": "15.0",
+      "overweightMin": "19.9",
+      "obesityMin": "23.0",
+      "source": "WS/T 456-2014+WS/T 586-2018"
+    },
+    {
+      "sex": "male",
+      "ageMinMonths": 138,
+      "ageMaxMonthsExclusive": 144,
+      "ageLabel": "11.5岁",
+      "underweightBelow": "15.2",
+      "overweightMin": "20.3",
+      "obesityMin": "23.6",
+      "source": "WS/T 456-2014+WS/T 586-2018"
+    },
+    {
+      "sex": "male",
+      "ageMinMonths": 144,
+      "ageMaxMonthsExclusive": 150,
+      "ageLabel": "12.0岁",
+      "underweightBelow": "15.5",
+      "overweightMin": "20.7",
+      "obesityMin": "24.1",
+      "source": "WS/T 456-2014+WS/T 586-2018"
+    },
+    {
+      "sex": "male",
+      "ageMinMonths": 150,
+      "ageMaxMonthsExclusive": 156,
+      "ageLabel": "12.5岁",
+      "underweightBelow": "15.7",
+      "overweightMin": "21.0",
+      "obesityMin": "24.7",
+      "source": "WS/T 456-2014+WS/T 586-2018"
+    },
+    {
+      "sex": "male",
+      "ageMinMonths": 156,
+      "ageMaxMonthsExclusive": 162,
+      "ageLabel": "13.0岁",
+      "underweightBelow": "16.0",
+      "overweightMin": "21.4",
+      "obesityMin": "25.2",
+      "source": "WS/T 456-2014+WS/T 586-2018"
+    },
+    {
+      "sex": "male",
+      "ageMinMonths": 162,
+      "ageMaxMonthsExclusive": 168,
+      "ageLabel": "13.5岁",
+      "underweightBelow": "16.2",
+      "overweightMin": "21.9",
+      "obesityMin": "25.7",
+      "source": "WS/T 456-2014+WS/T 586-2018"
+    },
+    {
+      "sex": "male",
+      "ageMinMonths": 168,
+      "ageMaxMonthsExclusive": 174,
+      "ageLabel": "14.0岁",
+      "underweightBelow": "16.5",
+      "overweightMin": "22.3",
+      "obesityMin": "26.1",
+      "source": "WS/T 456-2014+WS/T 586-2018"
+    },
+    {
+      "sex": "male",
+      "ageMinMonths": 174,
+      "ageMaxMonthsExclusive": 180,
+      "ageLabel": "14.5岁",
+      "underweightBelow": "16.8",
+      "overweightMin": "22.6",
+      "obesityMin": "26.4",
+      "source": "WS/T 456-2014+WS/T 586-2018"
+    },
+    {
+      "sex": "male",
+      "ageMinMonths": 180,
+      "ageMaxMonthsExclusive": 186,
+      "ageLabel": "15.0岁",
+      "underweightBelow": "17.0",
+      "overweightMin": "22.9",
+      "obesityMin": "26.6",
+      "source": "WS/T 456-2014+WS/T 586-2018"
+    },
+    {
+      "sex": "male",
+      "ageMinMonths": 186,
+      "ageMaxMonthsExclusive": 192,
+      "ageLabel": "15.5岁",
+      "underweightBelow": "17.1",
+      "overweightMin": "23.1",
+      "obesityMin": "26.9",
+      "source": "WS/T 456-2014+WS/T 586-2018"
+    },
+    {
+      "sex": "male",
+      "ageMinMonths": 192,
+      "ageMaxMonthsExclusive": 198,
+      "ageLabel": "16.0岁",
+      "underweightBelow": "17.4",
+      "overweightMin": "23.3",
+      "obesityMin": "27.1",
+      "source": "WS/T 456-2014+WS/T 586-2018"
+    },
+    {
+      "sex": "male",
+      "ageMinMonths": 198,
+      "ageMaxMonthsExclusive": 204,
+      "ageLabel": "16.5岁",
+      "underweightBelow": "17.6",
+      "overweightMin": "23.5",
+      "obesityMin": "27.4",
+      "source": "WS/T 456-2014+WS/T 586-2018"
+    },
+    {
+      "sex": "male",
+      "ageMinMonths": 204,
+      "ageMaxMonthsExclusive": 210,
+      "ageLabel": "17.0岁",
+      "underweightBelow": "17.8",
+      "overweightMin": "23.7",
+      "obesityMin": "27.6",
+      "source": "WS/T 456-2014+WS/T 586-2018"
+    },
+    {
+      "sex": "male",
+      "ageMinMonths": 210,
+      "ageMaxMonthsExclusive": 216,
+      "ageLabel": "17.5岁",
+      "underweightBelow": "18.0",
+      "overweightMin": "23.8",
+      "obesityMin": "27.8",
+      "source": "WS/T 456-2014+WS/T 586-2018"
+    }
+  ]
+}

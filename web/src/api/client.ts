@@ -2,13 +2,15 @@ export class ApiError extends Error {
   readonly status: number;
   readonly code: string;
   readonly fields: { field: string; reason: string }[];
+  readonly details: unknown;
 
-  constructor(status: number, code: string, message: string, fields: { field: string; reason: string }[] = []) {
+  constructor(status: number, code: string, message: string, fields: { field: string; reason: string }[] = [], details?: unknown) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.code = code;
     this.fields = fields;
+    this.details = details;
   }
 
   get isAuth(): boolean {
@@ -73,12 +75,12 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
   const payload = contentType.includes('application/json') ? await res.json() : await res.text();
   if (!res.ok) {
     const detail = typeof payload === 'object' && payload !== null && 'error' in payload
-      ? (payload as { error: { code: string; message: string; fields?: { field: string; reason: string }[] } }).error
+      ? (payload as { error: { code: string; message: string; fields?: { field: string; reason: string }[]; details?: unknown } }).error
       : { code: 'server.unavailable', message: typeof payload === 'string' ? payload : '服务暂时不可用' };
     if (res.status === 401 && typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('mymoments:unauthorized'));
     }
-    throw new ApiError(res.status, detail.code, detail.message, detail.fields);
+    throw new ApiError(res.status, detail.code, detail.message, detail.fields, detail.details);
   }
   return payload as T;
 }

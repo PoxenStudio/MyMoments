@@ -221,10 +221,60 @@ cd web && npm run typecheck && npm run lint && npm run build
 4. **`overview` 当前值判定复用整条记录**：为避免体重同一天有身高时 BMI 回退到旧身高，按该值所在记录整体判定后取对应指标，最多 3 次记录查询/成员。
 5. **`summary` 点判定使用累计历史状态**：区间内逐记录累计上一值/身高/血糖条件，区间首点用区间前基线，避免逐点查询历史。
 
-## 12. 下一步
+## 12. S3 健康页与趋势图
 
-1. S3：健康页（成员卡片、时间范围、记录明细）与自建 `HealthTrendChart` SVG 图表，UI 走 `impeccable`。
-2. S4：打卡对话框、全局悬浮入口、首页「今日已打卡」与导航分组。
-3. S5：自定义指标与设置面板；S6：提醒/通知/启动补偿与 OpenAPI 收尾。
-4. 全部阶段完成后交架构师 G2 review。
+### 12.1 实施范围
+
+| DS | 本阶段内容 | 状态 |
+| --- | --- | --- |
+| DS-11 | 健康页成员卡片、统一时间范围、趋势图区、记录明细、空状态与异常态 | 完成 |
+| DS-12 | 自建 `HealthTrendChart` SVG 折线图（单系列/双系列/参考带/键盘聚焦/空数据隐藏） | 完成 |
+| DS-14 | `/health` 路由；API 封装、页面 Store、级别与单位展示工具 | 完成（导航入口留待 S4） |
+
+不属于本阶段：打卡对话框、全局悬浮入口、导航分组、配置写接口、提醒（S4–S6）。
+
+### 12.2 变更清单
+
+| 文件 | 变更要点 |
+| --- | --- |
+| `web/src/api/health.ts`（新增） | meta/overview/self-today/summary/records 的类型与请求封装 |
+| `web/src/api/client.ts` | `ApiError` 增加 `details`，供 S4 冲突面板读取差异 |
+| `web/src/stores/health.ts`（新增） | meta、overview、选中成员（localStorage 恢复、默认本人）、时间范围/year、summary、records 分页、独立加载与错误态、请求序号防抖 |
+| `web/src/utils/health.ts`（新增） | 级别/方向文案、级别 tone、范围选项、年龄/性别/数值格式化 |
+| `web/src/components/health/HealthTrendChart.vue`（新增） | 640×220 viewBox 自建 SVG：时间横轴、4 条网格、参考带、主/次折线、按级别着色的点、点击/键盘聚焦 tooltip、aria 描述 |
+| `web/src/views/HealthView.vue`（新增） | 成员卡片区（当前身高/体重/视力、BMI、资料提示）、详情区（范围筛选、图表、记录明细、加载更多、空/错状态） |
+| `web/src/router/index.ts` | 新增 `/health` 路由 |
+
+### 12.3 需求映射与自测
+
+| 需求/设计 | 代码位置 | 自测方式与结果 |
+| --- | --- | --- |
+| 设计 §4.3 成员卡片与当前值 | `HealthView.vue` | 浏览器实测：4 位成员卡片展示性别/年龄/身高/体重/视力、体重附带 BMI、未填资料显示「资料未填全」、无记录卡片显示空提示与「待记录」通过 |
+| 设计 §4.3/§5.4 时间范围 | `stores/health.ts`、`HealthView.vue` | 切换 month/3m/6m/12m/year/all 后重拉 summary 与 records；`year` 追加年份选择；范围由服务端回传 label 通过 |
+| 设计 §4.3 趋势图与参考带 | `HealthTrendChart.vue` | 身高/体重/视力/血压/血糖 5 张图渲染；血压双折线与图例、视力参考带、按级别着色点通过 |
+| 设计 §4.3 记录明细与分页 | `HealthView.vue` | 7 条记录按日期倒序展示指标、单位与级别；`nextCursor` 出现「加载更多记录」通过 |
+| 设计 §4.3 空状态与异常态 | 同上 | 本人无记录（还没有健康记录）、范围无数据、summary/records 独立错误重试通过 |
+| 设计 §4.4 自建 SVG 与可访问性 | `HealthTrendChart.vue` | 点可 Tab 聚焦并按日期/数值朗读，聚焦显示 tooltip；`role="img"` 汇总点数与最新值；成员卡片改为 `role="button"` + 键盘 Enter/Space 选择通过 |
+
+### 12.4 UI 检查（impeccable）
+
+- 已运行 `impeccable context`（无 PRODUCT.md，按既有代码局部新增处理），并读取 `reference/craft-floor.md` 后审查/修改。
+- 浏览器验收（后台 + Vite 开发服务，admin 登录）：桌面 1311px 与窄屏 654px 均无横向滚动、无文字重叠，图表标签与状态标签可读；成员卡片选中态、空状态正常。
+- 根据首轮截图修复：
+  1. SVG 坐标文字按 viewBox 缩放后过小：轴文字 11→18、折线 2→3、点半径 4→5、左留白 46→64。
+  2. X 轴最右日期被裁切：首末刻度改为 start/end 对齐并向内偏移 4。
+  3. 成员卡片由 `<button>` 改为 `role="button"` 的 `<article>`，避免块级内容嵌套在按钮内，并补 `:focus-visible` 轮廓。
+- 说明：浏览器环境无法精确设为 390px，以 654px 验证移动端单列与侧边栏折叠；`docs/DESIGN.md` 仍为 ElevenLabs 分析，视觉基线取仓库现有 token 与组件。
+
+### 12.5 偏离说明
+
+1. **导航入口延后**：按分阶段口径，侧边栏「家庭」分组与健康入口在 S4 与打卡入口一起加入；S3 通过 `/health` 路由直接访问。
+2. **图表不做入场动画**：Operate 场景以扫描与稳定为先，未加入逐图入场动效；参考带用低透明度色块，避免抢过数据线。
+3. **刷新恢复选中成员**：使用 `localStorage` 键 `mymoments:health:selected-member`，成员不存在或停用时回退本人。
+
+## 13. 下一步
+
+1. S4：打卡对话框、全局悬浮入口、首页「今日已打卡」与导航分组。
+2. S5：自定义指标与设置面板；S6：提醒/通知/启动补偿与 OpenAPI 收尾。
+3. 全部阶段完成后交架构师 G2 review。
 

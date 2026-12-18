@@ -420,6 +420,19 @@ cd web && npm run typecheck && npm run lint && npm run build
 1. **保存后同步投递**：按设计采用同步 best-effort，投递失败不回滚打卡、不影响响应；失败状态由启动补偿兜底。
 2. **同一成员同一天只提醒一次**：即使后续编辑首次出现新的异常指标，也受唯一占位约束不再发送，符合 PRD 的合并口径。
 3. **通知深链高亮当天记录**：除跳转与选中成员外，额外把记录范围切到全部并高亮当天行，避免用户还需手动翻找。
+
+### 16.6 G2 review 修复
+
+| 评审项 | 修复内容 |
+| --- | --- |
+| R-1 配置写日志 | `writeHealthConfigVersion` 统一输出 `health.config.updated`（scope/actor_id/config_version）；删除自定义指标与提醒配置分别补 `custom_metric_delete`、`health.reminder.config_updated` |
+| R-2 话术只读预览 | 指标分区底部新增可展开的「话术预览（只读）」，展示模板版本、年龄分组/等级/方向/条件与模板文本；接口类型由 `unknown[]` 收紧为 `HealthPromptTemplate[]` |
+| R-3 优先级分组校验 | `SaveHealthPriorities` 限定 child/young/middle_aged/general 且四组必须齐全，新增未知分组测试 |
+| R-4 store 管理员二次校验 | 新增 `ErrHealthAdminRequired` 与 `requireHealthAdmin`，8 个配置写方法与提醒配置保存在事务入口校验 actor；错误映射 403，补 store 层测试 |
+| R-5 死代码 | 删除未使用的 `canEditMemberHealthProfile`、`canManageHealthConfig` |
+| S-1 体重提醒文案 | 体重异常项追加 `（BMI x.x）`，避免把 BMI 方向误解为体重本身；新增摘要单测覆盖 3 项上限、BMI 文本与 200 字截断 |
+
+验证：`go test ./...`、`vue-tsc --noEmit`、`eslint --max-warnings 0`、`npm run build`、`impeccable detect` 均通过；浏览器环境复验时不可用，话术预览以接口数据（29 条模板）与构建产物验证，其余面板交互沿用 S5/S6 已通过的浏览器验收。
 2. **删除不包幂等键**：与后端 DELETE 语义一致，重复删除提示「已被家人删除」并刷新。
 3. **冲突二次确认**：选择「保留我的修改」后会以最新版本重新载入，仅保留与最新值不同的我的字段，用户再次点击保存即完成二次确认。
 

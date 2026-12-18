@@ -57,16 +57,3 @@ func canEditHealthRecord(actor, member *model.User, record *store.HealthRecord) 
 func canDeleteHealthRecord(actor, member *model.User, record *store.HealthRecord) bool {
 	return canEditHealthRecord(actor, member, record)
 }
-
-// canManageHealthConfig 只有管理员可以读写健康配置。
-func canManageHealthConfig(actor *model.User) bool {
-	return actor != nil && actor.Role == "admin" && actor.Status == "active"
-}
-
-// canEditMemberHealthProfile 本人与管理员可以维护成员的性别与出生日期。
-func canEditMemberHealthProfile(actor, member *model.User) bool {
-	if actor == nil || member == nil {
-		return false
-	}
-	return actor.ID == member.ID || actor.Role == "admin"
-}

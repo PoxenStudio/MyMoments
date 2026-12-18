@@ -16,6 +16,7 @@ import {
   type HealthConfigMetric,
   type HealthCustomMetric,
   type HealthPriorityPayload,
+  type HealthPromptTemplate,
 } from '@/api/health';
 import { useHealthStore } from '@/stores/health';
 import { useFamilyStore } from '@/stores/family';
@@ -400,6 +401,16 @@ function directionLabel(direction: string): string {
   if (direction === 'high') return '偏高';
   return '区间';
 }
+
+function promptMeta(prompt: HealthPromptTemplate): string {
+  return [
+    groupLabels[prompt.ageGroup] ?? prompt.ageGroup,
+    levelLabel(prompt.level),
+    prompt.direction === 'none' ? '' : directionLabel(prompt.direction),
+    prompt.metricKey ? metricName(prompt.metricKey) : '',
+    prompt.condition === 'first' ? '首次' : prompt.condition === 'consecutive' ? '连续异常' : prompt.condition === 'improved' ? '好转' : '',
+  ].filter((item) => item !== '').join(' · ');
+}
 </script>
 
 <template>
@@ -456,6 +467,15 @@ function directionLabel(direction: string): string {
         <p class="settings__source">
           标准表 {{ config.standards.version }} · {{ config.standards.source }}（只读）；话术 {{ config.prompts.version }}（只读）
         </p>
+        <details class="settings__prompts">
+          <summary>话术预览（只读，{{ config.prompts.preview.length }} 条）</summary>
+          <ul>
+            <li v-for="(prompt, index) in config.prompts.preview" :key="index">
+              <p class="settings__prompt-meta">{{ promptMeta(prompt) }}</p>
+              <p class="settings__prompt-text">{{ prompt.template }}</p>
+            </li>
+          </ul>
+        </details>
       </section>
 
       <section v-else-if="tab === 'order'" class="settings__section">
@@ -767,6 +787,46 @@ function directionLabel(direction: string): string {
 .settings__source {
   font-size: var(--at-text-micro);
   color: var(--at-color-muted);
+}
+
+.settings__prompts {
+  border-top: 1px solid var(--at-color-hairline);
+  padding-top: var(--at-space-2);
+}
+
+.settings__prompts summary {
+  cursor: pointer;
+  font-size: var(--at-text-caption);
+  color: var(--at-color-body);
+}
+
+.settings__prompts ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--at-space-2);
+  max-height: 220px;
+  overflow-y: auto;
+  margin: var(--at-space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.settings__prompts li {
+  padding: var(--at-space-2);
+  border-radius: var(--at-radius-sm);
+  background: var(--at-bg-canvas-soft);
+}
+
+.settings__prompt-meta {
+  font-size: var(--at-text-micro);
+  color: var(--at-color-muted);
+}
+
+.settings__prompt-text {
+  margin-top: 2px;
+  font-size: var(--at-text-caption);
+  color: var(--at-color-body);
+  line-height: 1.55;
 }
 
 .settings__group {

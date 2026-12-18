@@ -26,7 +26,27 @@ var (
 	ErrHealthRuleNotEditable    = errors.New("health rule not editable")
 	ErrHealthPriorityInvalid    = errors.New("health priority invalid")
 	ErrHealthMetricOrderInvalid = errors.New("health metric order invalid")
+	ErrHealthAdminRequired      = errors.New("health admin required")
 )
+
+var healthPriorityGroups = map[string]bool{
+	"child": true, "young": true, "middle_aged": true, "general": true,
+}
+
+func requireHealthAdmin(ctx context.Context, tx *sql.Tx, actorID int64) error {
+	var role, status string
+	err := tx.QueryRowContext(ctx, `SELECT role, status FROM users WHERE id = ?`, actorID).Scan(&role, &status)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrHealthAdminRequired
+	}
+	if err != nil {
+		return fmt.Errorf("load health actor: %w", err)
+	}
+	if role != "admin" || status != "active" {
+		return ErrHealthAdminRequired
+	}
+	return nil
+}
 
 const healthCustomMetricLimit = 20
 
@@ -62,6 +82,9 @@ func bumpHealthConfigRevision(ctx context.Context, tx *sql.Tx) error {
 // SetHealthMetricEnabled 启停非核心内置指标。
 func (s *Store) SetHealthMetricEnabled(ctx context.Context, key string, enabled bool, actorID int64) error {
 	return s.Tx(ctx, func(tx *sql.Tx) error {
+		if err := requireHealthAdmin(ctx, tx, actorID); err != nil {
+			return err
+		}
 		var id int64
 		var scope string
 		var isCore int
@@ -91,6 +114,9 @@ func (s *Store) SetHealthMetricEnabled(ctx context.Context, key string, enabled 
 // SaveHealthRuleOverride 保存可编辑内置规则的阈值覆盖。
 func (s *Store) SaveHealthRuleOverride(ctx context.Context, ruleID int64, params string, actorID int64) error {
 	return s.Tx(ctx, func(tx *sql.Tx) error {
+		if err := requireHealthAdmin(ctx, tx, actorID); err != nil {
+			return err
+		}
 		var scope string
 		var editable int
 		err := tx.QueryRowContext(ctx,
@@ -117,6 +143,9 @@ func (s *Store) SaveHealthRuleOverride(ctx context.Context, ruleID int64, params
 // RestoreHealthDefaults 按 scope 恢复阈值或优先级默认值。
 func (s *Store) RestoreHealthDefaults(ctx context.Context, scope string, actorID int64) error {
 	return s.Tx(ctx, func(tx *sql.Tx) error {
+		if err := requireHealthAdmin(ctx, tx, actorID); err != nil {
+			return err
+		}
 		now := Now()
 		if scope == "rules" || scope == "all" {
 			if _, err := tx.ExecContext(ctx,
@@ -141,6 +170,9 @@ func (s *Store) RestoreHealthDefaults(ctx context.Context, scope string, actorID
 // SaveHealthPriorities 保存四组指标顺序与默认展开数量。
 func (s *Store) SaveHealthPriorities(ctx context.Context, groups []HealthPriorityInput, actorID int64) error {
 	return s.Tx(ctx, func(tx *sql.Tx) error {
+		if err := requireHealthAdmin(ctx, tx, actorID); err != nil {
+			return err
+		}
 		rows, err := tx.QueryContext(ctx, `SELECT metric_key FROM health_metrics WHERE scope = 'builtin'`)
 		if err != nil {
 			return fmt.Errorf("list builtin metrics: %w", err)
@@ -164,7 +196,7 @@ func (s *Store) SaveHealthPriorities(ctx context.Context, groups []HealthPriorit
 		seenGroups := make(map[string]bool, 4)
 		now := Now()
 		for _, group := range groups {
-			if seenGroups[group.Group] || group.PrimaryCount < 1 || group.PrimaryCount > 6 {
+			if !healthPriorityGroups[group.Group] || seenGroups[group.Group] || group.PrimaryCount < 1 || group.PrimaryCount > 6 {
 				return ErrHealthPriorityInvalid
 			}
 			seenGroups[group.Group] = true
@@ -188,6 +220,9 @@ func (s *Store) SaveHealthPriorities(ctx context.Context, groups []HealthPriorit
 				return fmt.Errorf("save health priority %s: %w", group.Group, err)
 			}
 		}
+		if len(seenGroups) != len(healthPriorityGroups) {
+			return ErrHealthPriorityInvalid
+		}
 		return bumpHealthConfigRevision(ctx, tx)
 	})
 }
@@ -196,6 +231,9 @@ func (s *Store) SaveHealthPriorities(ctx context.Context, groups []HealthPriorit
 func (s *Store) CreateHealthMetric(ctx context.Context, input HealthMetricInput, actorID int64) (int64, error) {
 	var metricID int64
 	err := s.Tx(ctx, func(tx *sql.Tx) error {
+		if err := requireHealthAdmin(ctx, tx, actorID); err != nil {
+			return err
+		}
 		var count int
 		if err := tx.QueryRowContext(ctx,
 			`SELECT COUNT(1) FROM health_metrics WHERE scope = 'custom'`).Scan(&count); err != nil {
@@ -248,6 +286,9 @@ func (s *Store) CreateHealthMetric(ctx context.Context, input HealthMetricInput,
 // UpdateHealthMetric 更新自定义指标字段与正常范围。
 func (s *Store) UpdateHealthMetric(ctx context.Context, id int64, input HealthMetricInput, actorID int64) error {
 	return s.Tx(ctx, func(tx *sql.Tx) error {
+		if err := requireHealthAdmin(ctx, tx, actorID); err != nil {
+			return err
+		}
 		var currentName, currentUnit string
 		var currentDecimals int
 		err := tx.QueryRowContext(ctx,
@@ -292,8 +333,11 @@ func (s *Store) UpdateHealthMetric(ctx context.Context, id int64, input HealthMe
 }
 
 // DeleteHealthMetric 删除无历史值的自定义指标。
-func (s *Store) DeleteHealthMetric(ctx context.Context, id int64) error {
+func (s *Store) DeleteHealthMetric(ctx context.Context, id int64, actorID int64) error {
 	return s.Tx(ctx, func(tx *sql.Tx) error {
+		if err := requireHealthAdmin(ctx, tx, actorID); err != nil {
+			return err
+		}
 		var scope string
 		err := tx.QueryRowContext(ctx, `SELECT scope FROM health_metrics WHERE id = ?`, id).Scan(&scope)
 		if errors.Is(err, sql.ErrNoRows) {
@@ -323,6 +367,9 @@ func (s *Store) DeleteHealthMetric(ctx context.Context, id int64) error {
 // ReorderHealthMetrics 按给定顺序重排全部自定义指标。
 func (s *Store) ReorderHealthMetrics(ctx context.Context, ids []int64, actorID int64) error {
 	return s.Tx(ctx, func(tx *sql.Tx) error {
+		if err := requireHealthAdmin(ctx, tx, actorID); err != nil {
+			return err
+		}
 		rows, err := tx.QueryContext(ctx, `SELECT id FROM health_metrics WHERE scope = 'custom'`)
 		if err != nil {
 			return fmt.Errorf("list custom metrics: %w", err)

@@ -1,9 +1,13 @@
 package httpapi
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"testing"
+
+	"mymoments/internal/store"
 )
 
 func getHealthConfig(t *testing.T, client *http.Client, base string) map[string]any {
@@ -171,6 +175,19 @@ func TestHealthConfigPriorityWrite(t *testing.T) {
 	if status != http.StatusBadRequest || errorDetail(t, body)["code"] != "validation.invalid_field" {
 		t.Fatalf("invalid priority = %d %v", status, body)
 	}
+
+	unknown := make([]map[string]any, 0, 4)
+	for index, group := range groups {
+		copied := map[string]any{"group": group["group"], "orderedKeys": group["orderedKeys"], "primaryCount": group["primaryCount"]}
+		if index == len(groups)-1 {
+			copied["group"] = "unknown"
+		}
+		unknown = append(unknown, copied)
+	}
+	status, body = call(t, admin, http.MethodPut, base+"/health/config/priority", map[string]any{"groups": unknown})
+	if status != http.StatusBadRequest {
+		t.Fatalf("unknown priority group = %d %v", status, body)
+	}
 }
 
 func TestHealthCustomMetricLifecycle(t *testing.T) {
@@ -281,7 +298,7 @@ func TestHealthCustomMetricLifecycle(t *testing.T) {
 }
 
 func TestHealthConfigWritePermissions(t *testing.T) {
-	base, admin, _, _ := setupHouseholdStore(t)
+	base, admin, _, st := setupHouseholdStore(t)
 	member, _ := addMemberClient(t, base, admin, "member", "成员")
 
 	status, _ := call(t, member, http.MethodGet, base+"/health/config", nil)
@@ -295,5 +312,10 @@ func TestHealthConfigWritePermissions(t *testing.T) {
 	status, _ = call(t, member, http.MethodPost, base+"/health/config/custom-metrics", map[string]any{"name": "腰围"})
 	if status != http.StatusForbidden {
 		t.Fatalf("member create metric = %d", status)
+	}
+
+	_, memberID := addMemberClient(t, base, admin, "actor", "操作者")
+	if err := st.SetHealthMetricEnabled(context.Background(), "blood_glucose", false, memberID); !errors.Is(err, store.ErrHealthAdminRequired) {
+		t.Fatalf("store admin check = %v", err)
 	}
 }

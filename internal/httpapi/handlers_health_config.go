@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"net/http"
 	"strings"
 
@@ -288,17 +289,20 @@ func healthConfigError(err error) *APIError {
 		return &APIError{Status: http.StatusUnprocessableEntity, Code: "health.metric_limit_reached", Message: "自定义指标最多 20 个"}
 	case errors.Is(err, store.ErrHealthPriorityInvalid), errors.Is(err, store.ErrHealthMetricOrderInvalid):
 		return healthValidationError("配置参数不正确", "groups", "分组、指标顺序或展开数量不合法")
+	case errors.Is(err, store.ErrHealthAdminRequired):
+		return forbidden("仅管理员可以修改健康配置")
 	default:
 		return serverError(err)
 	}
 }
 
-func (s *Server) writeHealthConfigVersion(ctx context.Context, w http.ResponseWriter, status int, extra map[string]any) {
+func (s *Server) writeHealthConfigVersion(ctx context.Context, w http.ResponseWriter, status int, scope string, actorID int64, extra map[string]any) {
 	response, err := s.healthConfigPayload(ctx)
 	if err != nil {
 		writeError(w, serverError(err))
 		return
 	}
+	slog.Info("health.config.updated", "scope", scope, "actor_id", actorID, "config_version", response.ConfigVersion)
 	payload := map[string]any{"configVersion": response.ConfigVersion}
 	for key, value := range extra {
 		payload[key] = value
@@ -324,7 +328,7 @@ func (s *Server) handleHealthMetricPatch(w http.ResponseWriter, r *http.Request)
 		writeError(w, healthConfigError(err))
 		return
 	}
-	s.writeHealthConfigVersion(r.Context(), w, http.StatusOK, map[string]any{"metricKey": key, "enabled": *req.Enabled})
+	s.writeHealthConfigVersion(r.Context(), w, http.StatusOK, "metric", actor.ID, map[string]any{"metricKey": key, "enabled": *req.Enabled})
 }
 
 func (s *Server) handleHealthStandardRulePut(w http.ResponseWriter, r *http.Request) {
@@ -376,7 +380,7 @@ func (s *Server) handleHealthStandardRulePut(w http.ResponseWriter, r *http.Requ
 		writeError(w, healthConfigError(err))
 		return
 	}
-	s.writeHealthConfigVersion(r.Context(), w, http.StatusOK, map[string]any{"ruleId": ruleID})
+	s.writeHealthConfigVersion(r.Context(), w, http.StatusOK, "rule", actor.ID, map[string]any{"ruleId": ruleID})
 }
 
 func (s *Server) handleHealthRestoreDefaults(w http.ResponseWriter, r *http.Request) {
@@ -397,7 +401,7 @@ func (s *Server) handleHealthRestoreDefaults(w http.ResponseWriter, r *http.Requ
 		writeError(w, healthConfigError(err))
 		return
 	}
-	s.writeHealthConfigVersion(r.Context(), w, http.StatusOK, map[string]any{"scope": scope})
+	s.writeHealthConfigVersion(r.Context(), w, http.StatusOK, "restore_defaults", actor.ID, map[string]any{"scope": scope})
 }
 
 func (s *Server) handleHealthPriorityPut(w http.ResponseWriter, r *http.Request) {
@@ -425,7 +429,7 @@ func (s *Server) handleHealthPriorityPut(w http.ResponseWriter, r *http.Request)
 		writeError(w, healthConfigError(err))
 		return
 	}
-	s.writeHealthConfigVersion(r.Context(), w, http.StatusOK, nil)
+	s.writeHealthConfigVersion(r.Context(), w, http.StatusOK, "priority", actor.ID, nil)
 }
 
 func (s *Server) handleHealthReminderPut(w http.ResponseWriter, r *http.Request) {
@@ -461,7 +465,7 @@ func (s *Server) handleHealthReminderPut(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	if err := s.store.SaveHealthReminderConfig(r.Context(), *req.Enabled, recipients, actor.ID); err != nil {
-		writeError(w, serverError(err))
+		writeError(w, healthConfigError(err))
 		return
 	}
 	cfg, err := s.store.GetHealthReminderConfig(r.Context())
@@ -469,6 +473,7 @@ func (s *Server) handleHealthReminderPut(w http.ResponseWriter, r *http.Request)
 		writeError(w, serverError(err))
 		return
 	}
+	slog.Info("health.reminder.config_updated", "actor_id", actor.ID, "enabled", *req.Enabled, "recipients", len(recipients))
 	writeJSON(w, http.StatusOK, map[string]any{"reminder": s.reminderView(r.Context(), cfg)})
 }
 
@@ -537,7 +542,7 @@ func (s *Server) handleHealthCustomMetricCreate(w http.ResponseWriter, r *http.R
 		writeError(w, healthConfigError(err))
 		return
 	}
-	s.writeHealthConfigVersion(r.Context(), w, http.StatusCreated, map[string]any{"metricId": id})
+	s.writeHealthConfigVersion(r.Context(), w, http.StatusCreated, "custom_metric_create", actor.ID, map[string]any{"metricId": id})
 }
 
 func (s *Server) handleHealthCustomMetricPatch(w http.ResponseWriter, r *http.Request) {
@@ -615,19 +620,21 @@ func (s *Server) handleHealthCustomMetricPatch(w http.ResponseWriter, r *http.Re
 		writeError(w, healthConfigError(err))
 		return
 	}
-	s.writeHealthConfigVersion(r.Context(), w, http.StatusOK, map[string]any{"metricId": id})
+	s.writeHealthConfigVersion(r.Context(), w, http.StatusOK, "custom_metric_update", actor.ID, map[string]any{"metricId": id})
 }
 
 func (s *Server) handleHealthCustomMetricDelete(w http.ResponseWriter, r *http.Request) {
+	actor, _ := currentUser(r)
 	id, err := parseID(r, "id")
 	if err != nil {
 		writeError(w, err)
 		return
 	}
-	if err := s.store.DeleteHealthMetric(r.Context(), id); err != nil {
+	if err := s.store.DeleteHealthMetric(r.Context(), id, actor.ID); err != nil {
 		writeError(w, healthConfigError(err))
 		return
 	}
+	slog.Info("health.config.updated", "scope", "custom_metric_delete", "actor_id", actor.ID, "metric_id", id)
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -644,5 +651,5 @@ func (s *Server) handleHealthCustomMetricOrder(w http.ResponseWriter, r *http.Re
 		writeError(w, healthConfigError(err))
 		return
 	}
-	s.writeHealthConfigVersion(r.Context(), w, http.StatusOK, nil)
+	s.writeHealthConfigVersion(r.Context(), w, http.StatusOK, "custom_metric_order", actor.ID, nil)
 }

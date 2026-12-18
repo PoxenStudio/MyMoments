@@ -368,12 +368,21 @@ export interface HealthReminderConfig {
   updatedAt: number;
 }
 
+export interface HealthPromptTemplate {
+  ageGroup: string;
+  level: string;
+  direction: string;
+  condition: string;
+  metricKey?: string;
+  template: string;
+}
+
 export interface HealthConfig {
   configVersion: string;
   metrics: HealthConfigMetric[];
   priorities: HealthPriorityConfig[];
   standards: { version: string; source: string; availableTables: string[]; readonly: boolean };
-  prompts: { version: string; readonly: boolean; preview: unknown[] };
+  prompts: { version: string; readonly: boolean; preview: HealthPromptTemplate[] };
   customMetrics: HealthCustomMetric[];
   reminder: HealthReminderConfig;
 }

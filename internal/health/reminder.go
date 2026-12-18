@@ -25,6 +25,7 @@ type ReminderItem struct {
 	Subtype     string `json:"subtype,omitempty"`
 	SubtypeName string `json:"subtypeName,omitempty"`
 	Unit        string `json:"unit"`
+	BMI         string `json:"bmi,omitempty"`
 }
 
 // ReminderAbnormalItems 从判定结果中筛出需要提醒的异常项，按记录顺序输出。
@@ -61,6 +62,9 @@ func ReminderAbnormalItems(cfg *Config, values []ReminderValueInput, assessments
 					break
 				}
 			}
+		}
+		if metric.Key == MetricWeight && assessment.BMI != nil {
+			item.BMI = *assessment.BMI
 		}
 		items = append(items, item)
 	}
@@ -111,7 +115,11 @@ func formatReminderItem(item ReminderItem) string {
 	case DirectionHigh:
 		label = "偏高"
 	}
-	return name + " " + value + " " + label
+	bmi := ""
+	if item.BMI != "" {
+		bmi = "（BMI " + item.BMI + "）"
+	}
+	return name + " " + value + bmi + " " + label
 }
 
 func reminderDateLabel(recordDate string) string {

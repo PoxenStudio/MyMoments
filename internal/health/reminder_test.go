@@ -1,0 +1,27 @@
+package health
+
+import (
+	"strings"
+	"testing"
+	"unicode/utf8"
+)
+
+func TestFormatReminderSummary_BMIAndLimit(t *testing.T) {
+	items := []ReminderItem{
+		{MetricName: "体重", Value: "30.8", Unit: "kg", BMI: "22.0", Level: LevelAttention, Direction: DirectionHigh},
+		{MetricName: "视力", Value: "4.0", Level: LevelRecheck, Direction: DirectionLow},
+		{MetricName: "血糖", Value: "7.2", Unit: "mmol/L", SubtypeName: "空腹", Level: LevelRecheck, Direction: DirectionHigh},
+		{MetricName: "体脂率", Value: "32.0", Unit: "%", Level: LevelAttention, Direction: DirectionHigh},
+	}
+	summary := FormatReminderSummary("小明", "2026-12-18", items)
+	if !strings.Contains(summary, "BMI 22.0") || !strings.Contains(summary, "12-18") {
+		t.Fatalf("summary = %q", summary)
+	}
+	if strings.Contains(summary, "体脂率") {
+		t.Fatalf("summary should cap at 3 items: %q", summary)
+	}
+	long := []ReminderItem{{MetricName: strings.Repeat("长", 120), Value: "1.0", Level: LevelAttention, Direction: DirectionHigh}}
+	if got := FormatReminderSummary("小明", "2026-12-18", long); utf8.RuneCountInString(got) > 200 {
+		t.Fatalf("summary length = %d", utf8.RuneCountInString(got))
+	}
+}

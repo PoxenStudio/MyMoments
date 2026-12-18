@@ -125,6 +125,9 @@ func (s *Store) SaveHealthReminderConfig(ctx context.Context, enabled bool, reci
 		return fmt.Errorf("begin reminder config tx: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
+	if err := requireHealthAdmin(ctx, tx, actorID); err != nil {
+		return err
+	}
 	now := time.Now().Unix()
 	if _, err := tx.ExecContext(ctx, `INSERT INTO health_reminder_settings (id, enabled, updated_by, updated_at)
 		VALUES (1, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET enabled = excluded.enabled,

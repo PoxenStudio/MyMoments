@@ -386,6 +386,16 @@ func checkDecimal(raw string, minDigits, maxDigits int) (int64, error) {
 	return ParseDecimal(raw, maxDigits)
 }
 
+// TableKeys 返回清单中已加载的标准表键，按名称排序。
+func (s *Standards) TableKeys() []string {
+	keys := make([]string, 0, len(s.Manifest.Tables))
+	for key := range s.Manifest.Tables {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	return keys
+}
+
 // LookupHeight 按性别与完成月龄取身高标准行。
 func (s *Standards) LookupHeight(sex string, months int) (HeightRow, bool) {
 	rows := s.heightRows[sex]

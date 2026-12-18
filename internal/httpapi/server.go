@@ -12,10 +12,12 @@ import (
 	"os"
 	"path"
 	"strings"
+	"sync"
 	"time"
 
 	"mymoments/internal/config"
 	"mymoments/internal/geoip"
+	"mymoments/internal/health"
 	"mymoments/internal/holiday"
 	"mymoments/internal/store"
 	"mymoments/internal/weather"
@@ -38,6 +40,10 @@ type Server struct {
 	holidays    *holiday.Service
 	version     string
 	financeLazy financeLazyThrottle
+
+	standards    *health.Standards
+	healthMu     sync.Mutex
+	healthEngine *health.Engine
 }
 
 // New 构造 HTTP 服务。
@@ -46,18 +52,46 @@ func New(cfg config.Config, st *store.Store) (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
+	standards, err := health.LoadStandards()
+	if err != nil {
+		return nil, err
+	}
+	healthConfig, err := st.LoadHealthConfig(context.Background())
+	if err != nil {
+		return nil, err
+	}
+	healthEngine, err := health.NewEngine(healthConfig, standards)
+	if err != nil {
+		return nil, err
+	}
 	openMeteo := weather.New(cfg.WeatherBaseURL, cfg.WeatherAPIKey, 10*time.Minute)
 	qweather := weather.NewQWeather(cfg.QWeatherBaseURL, cfg.QWeatherKey, 10*time.Minute)
 	return &Server{
-		cfg:      cfg,
-		store:    st,
-		web:      web,
-		limiter:  newLoginLimiter(8, 5*time.Minute),
-		weather:  weather.NewManager(openMeteo, qweather, cfg.WeatherProvider, cfg.WeatherDir()),
-		geo:      geoip.New(4 * time.Second),
-		holidays: holiday.NewService(cfg.HolidayDir(), cfg.HolidayDataURL),
-		version:  readVersion(),
+		cfg:          cfg,
+		store:        st,
+		web:          web,
+		limiter:      newLoginLimiter(8, 5*time.Minute),
+		weather:      weather.NewManager(openMeteo, qweather, cfg.WeatherProvider, cfg.WeatherDir()),
+		geo:          geoip.New(4 * time.Second),
+		holidays:     holiday.NewService(cfg.HolidayDir(), cfg.HolidayDataURL),
+		version:      readVersion(),
+		standards:    standards,
+		healthEngine: healthEngine,
 	}, nil
+}
+
+func (s *Server) healthEngineFor(cfg *health.Config) (*health.Engine, error) {
+	s.healthMu.Lock()
+	defer s.healthMu.Unlock()
+	if s.healthEngine != nil && s.healthEngine.Config.Revision == cfg.Revision {
+		return s.healthEngine, nil
+	}
+	engine, err := health.NewEngine(cfg, s.standards)
+	if err != nil {
+		return nil, err
+	}
+	s.healthEngine = engine
+	return engine, nil
 }
 
 // readVersion 读取构建时写入 /version.txt 的版本号（通常是打包分支名），缺失或为空时使用默认版本。
@@ -167,6 +201,10 @@ func (s *Server) routes(mux *http.ServeMux) {
 	mux.Handle("GET "+api+"/timeline", s.requireAuth(http.HandlerFunc(s.handleTimeline)))
 
 	s.registerFinanceRoutes(mux, api)
+
+	mux.Handle("GET "+api+"/health/meta", s.requireAuth(http.HandlerFunc(s.handleHealthMeta)))
+	mux.Handle("POST "+api+"/health/assess", s.requireAuth(http.HandlerFunc(s.handleHealthAssess)))
+	mux.Handle("GET "+api+"/health/config", s.requireAdmin(http.HandlerFunc(s.handleHealthConfigGet)))
 
 	mux.Handle("GET "+api+"/dashboard", s.requireAuth(http.HandlerFunc(s.handleDashboard)))
 	mux.Handle("GET "+api+"/dashboard/layout", s.requireAuth(http.HandlerFunc(s.handleDashboardLayout)))

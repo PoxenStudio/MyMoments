@@ -1,0 +1,37 @@
+{
+  "version": "prompt.1",
+  "templates": [
+    {"ageGroup": "child", "level": "normal", "direction": "none", "condition": "first", "template": "{metric} {value}{unit}，在正常范围里，先记下来。"},
+    {"ageGroup": "child", "level": "normal", "direction": "none", "condition": "normal", "template": "和上次差不多，保持住。"},
+    {"ageGroup": "child", "level": "normal", "direction": "none", "condition": "normal", "metricKey": "height", "template": "长得不错，{metric}比上次多了 {diff}{unit}。"},
+    {"ageGroup": "child", "level": "normal", "direction": "none", "condition": "improved", "template": "这次回到正常范围了，挺好的。"},
+    {"ageGroup": "child", "level": "attention", "direction": "low", "condition": "any", "template": "比同龄孩子轻一点，先别着急，看看最近吃饭和睡觉，记两次再看趋势。"},
+    {"ageGroup": "child", "level": "attention", "direction": "high", "condition": "any", "template": "比同龄孩子多了一点，先调调习惯，下次体检再看看。"},
+    {"ageGroup": "child", "level": "recheck", "direction": "low", "condition": "any", "template": "偏低比较多，建议找儿科医生看看，平时注意吃饭和睡眠。"},
+    {"ageGroup": "child", "level": "recheck", "direction": "high", "condition": "any", "template": "比同龄标准高出不少，建议近期去儿科或儿童保健科复查一下，别自己吓自己。"},
+
+    {"ageGroup": "young", "level": "normal", "direction": "none", "condition": "first", "template": "{metric} {value}{unit}，正常，先存个底。"},
+    {"ageGroup": "young", "level": "normal", "direction": "none", "condition": "normal", "template": "在正常范围里，和上次差不多，保持。"},
+    {"ageGroup": "young", "level": "normal", "direction": "none", "condition": "improved", "template": "回到正常范围了，保持住。"},
+    {"ageGroup": "young", "level": "attention", "direction": "low", "condition": "any", "template": "{metric} {value}{unit}，偏低一点，最近是不是吃得太少或练得太猛？下个月再看。"},
+    {"ageGroup": "young", "level": "attention", "direction": "high", "condition": "any", "template": "{metric} {value}{unit}，偏高一点，最近多动一动、少熬夜，下次再量看趋势。"},
+    {"ageGroup": "young", "level": "recheck", "direction": "low", "condition": "any", "template": "{metric} {value}{unit}，偏低明显，建议复查一下，最近有没有不舒服？"},
+    {"ageGroup": "young", "level": "recheck", "direction": "high", "condition": "any", "template": "{metric} {value}{unit}，明显偏高，建议这段时间去医院复查，别自己下结论。"},
+
+    {"ageGroup": "middle_aged", "level": "normal", "direction": "none", "condition": "first", "template": "{metric} {value}{unit}，正常，记下来了。"},
+    {"ageGroup": "middle_aged", "level": "normal", "direction": "none", "condition": "normal", "template": "正常，和上次差不多，继续记着。"},
+    {"ageGroup": "middle_aged", "level": "normal", "direction": "none", "condition": "improved", "template": "这次在正常范围里了，不错。"},
+    {"ageGroup": "middle_aged", "level": "attention", "direction": "low", "condition": "any", "template": "{metric} {value}{unit}，偏低，留意最近胃口和体力，持续偏低问问医生。"},
+    {"ageGroup": "middle_aged", "level": "attention", "direction": "high", "condition": "any", "template": "{metric} {value}{unit}，偏高一点，最近少盐少油，下次再量看趋势。"},
+    {"ageGroup": "middle_aged", "level": "recheck", "direction": "low", "condition": "any", "template": "{metric} {value}{unit}，偏低明显，如果头晕、心慌或出冷汗，尽快找医生看看。"},
+    {"ageGroup": "middle_aged", "level": "recheck", "direction": "high", "condition": "any", "template": "{metric} {value}{unit}，明显偏高，建议去医院复查一下，别自己下结论。"},
+
+    {"ageGroup": "general", "level": "normal", "direction": "none", "condition": "first", "template": "{metric} {value}{unit}，正常，先记下来。"},
+    {"ageGroup": "general", "level": "normal", "direction": "none", "condition": "normal", "template": "在正常范围里，和上次差不多，保持。"},
+    {"ageGroup": "general", "level": "normal", "direction": "none", "condition": "improved", "template": "这次回到正常范围了，挺好。"},
+    {"ageGroup": "general", "level": "attention", "direction": "low", "condition": "any", "template": "{metric} {value}{unit}，偏低一点，留意最近的饮食和精神状态，过阵子再量。"},
+    {"ageGroup": "general", "level": "attention", "direction": "high", "condition": "any", "template": "{metric} {value}{unit}，偏高一点，先调调作息和饮食，过阵子再量。"},
+    {"ageGroup": "general", "level": "recheck", "direction": "low", "condition": "any", "template": "{metric} {value}{unit}，偏低明显，建议找医生复查一下。"},
+    {"ageGroup": "general", "level": "recheck", "direction": "high", "condition": "any", "template": "{metric} {value}{unit}，明显偏高，建议去医院复查一下，别自己下结论。"}
+  ]
+}

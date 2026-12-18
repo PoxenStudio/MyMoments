@@ -29,6 +29,7 @@ tags:
   - name: tokens
   - name: media
   - name: finance
+  - name: health
 paths:
   /bootstrap:
     get:
@@ -1203,6 +1204,57 @@ paths:
       summary: 审计日志（仅管理员）
       responses:
         '200': { description: '{ items, total }' }
+  /health/meta:
+    get:
+      tags: [health]
+      summary: 健康指标定义、年龄分组与配置版本（仅 Cookie 会话）
+      security:
+        - cookieAuth: []
+      responses:
+        '200': { description: '{ configVersion, today, self, metrics, priority, ageBands }' }
+        '403': { description: Bearer Token 不能访问健康接口 }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /health/assess:
+    post:
+      tags: [health]
+      summary: 判定预览（不写库、不触发提醒）
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [memberId, draft]
+              properties:
+                memberId: { type: integer }
+                recordDate: { type: string, description: 'YYYY-MM-DD，缺省为家庭时区今天' }
+                configVersion: { type: string }
+                draft:
+                  type: array
+                  items:
+                    type: object
+                    required: [metricKey, value]
+                    properties:
+                      metricKey: { type: string }
+                      value: { type: string }
+                      secondary: { type: string }
+                      subtype: { type: string }
+      responses:
+        '200': { description: '{ configVersion, stale, items[] }' }
+        '400': { description: 参数或成员日期非法，见 error.fields }
+        '404': { description: 成员不存在或已停用 }
+  /health/config:
+    get:
+      tags: [health]
+      summary: 健康配置全量读取（仅管理员）
+      security:
+        - cookieAuth: []
+      responses:
+        '200': { description: '{ configVersion, metrics, priorities, standards, prompts, customMetrics, reminder }' }
+        '403': { description: 非管理员或 Bearer Token 不能读取配置 }
+        '401': { $ref: '#/components/responses/Unauthorized' }
 components:
   securitySchemes:
     cookieAuth:

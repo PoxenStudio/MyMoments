@@ -10,16 +10,21 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	_ "modernc.org/sqlite"
 
+	"mymoments/internal/health"
 	"mymoments/migrations"
 )
 
 // Store 封装 SQLite 访问，所有业务查询共享同一连接池。
 type Store struct {
 	DB *sql.DB
+
+	healthConfigMu sync.RWMutex
+	healthConfig   *health.Config
 }
 
 // Open 打开数据库并执行前向迁移。

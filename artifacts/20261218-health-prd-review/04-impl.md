@@ -100,7 +100,75 @@ cd web && npm run typecheck && npm run lint && npm run build
 2. `handlers_family.go` 的成员创建接口只允许管理员；成员本人补全资料通过 PATCH 自身实现，未新增专用接口，符合设计 §3.6。
 3. 现有 `docs/design/11-health-info.md` 中 `internal/health/defaults.go`、`reminder.go` 尚未创建，属后续阶段范围。
 
-## 10. 下一步
+## 10. S1 配置与判定
 
-1. 交架构师做 G2 实现 review（重点：迁移种子矩阵、幂等抽取对财务的影响、Session/Token 字段边界）。
-2. Review 通过后进入 S1：`evaluator.go`、配置快照与 `/health/meta`、`/health/config`、`POST /health/assess`。
+### 10.1 实施范围
+
+| DS | 本阶段内容 | 状态 |
+| --- | --- | --- |
+| DS-3 | 五类评价器（`simple_range`/`derived_bmi`/`blood_pressure`/`typed_condition`/`percentile_lookup`）、规则匹配优先级、参考带、话术渲染与补充句 | 完成 |
+| DS-5 | 指标/规则/优先级配置快照、`configVersion = {revision}:{standardsVersion}:{promptVersion}`、启动时参数校验与 Engine 缓存 | 完成（配置写接口留待 S5） |
+| DS-6 | `POST /health/assess` 预览协议：逐指标字段错误、`stale`、判定/话术/BMI；不写库、不触发提醒 | 完成 |
+| DS-7 | 只读历史上下文查询（同指标上一值、最近身高），供趋势话术与 BMI 身高回退 | 部分完成（记录读写留待 S2） |
+| DS-14 | `/health/meta`、`/health/config`（只读）与 OpenAPI 路径 | 部分完成（写接口与收尾留待 S5/S6） |
+
+不属于本阶段：记录增删改与权限谓词、健康页与图表、打卡对话框、配置写接口、提醒投递与启动补偿。
+
+### 10.2 变更清单
+
+| 文件 | 变更要点 |
+| --- | --- |
+| `internal/health/config.go`（新增） | 指标/规则/优先级/配置快照类型与 `Version`、`EnabledMetrics`、`RulesFor`、`PriorityFor`；规则参数结构（bands/lookup/extreme）、`ParseRuleParams` 阈值与方向校验、`NormalRange`、血压条件匹配 |
+| `internal/health/metrics.go`（新增） | 输入小数位与合理范围校验（身高按年龄 30/100–250、体重 1–300、视力 3.0–5.3、血压 50–260/30–160 且收缩压 > 舒张压、血糖 0.5–40、体脂 3–60、自定义 0–1,000,000）、`ComputeBMI`（大整数精确计算后 half-up 1 位） |
+| `internal/health/evaluator.go`（新增） | `Engine`、`AssessAll`、规则匹配（性别/条件/年龄段更窄优先）、五类评价器、成人血压参考带反推、儿童血压极端值兜底、BMI 身高回退、趋势条件与话术拼装、`unjudged` 原因 |
+| `internal/health/prompts.go`、`prompts/templates.json`（新增） | `prompt.1` 话术矩阵（4 年龄组 × 等级/方向）、占位符白名单校验、连续偏离后缀、指标补充句、自定义指标补充句；儿童身高带上次差值模板 |
+| `internal/health/standards.go` | 新增 `TableKeys()`，供配置接口返回可用标准表 |
+| `internal/store/db.go` | `Store` 增加配置快照缓存字段与锁 |
+| `internal/store/health_config.go`（新增） | 按 revision 缓存加载指标/规则/优先级，`InvalidateHealthConfig`、指标历史值计数 |
+| `internal/store/health_records.go`（新增） | `PreviousHealthValue`（按指标 + 可选血糖条件取更早最近一条）、`LatestHealthValueBefore`（按指标键） |
+| `internal/store/health_reminders.go`（新增） | 提醒开关与接收人只读读取（写接口留待 S6） |
+| `internal/httpapi/server.go` | 启动加载标准表与配置快照并构造判定引擎；`/health/meta`、`/health/assess`、`/health/config` 路由（配置仅管理员） |
+| `internal/httpapi/handlers_health_read.go`（新增） | `GET /health/meta`：`configVersion`、`today`、`self`、启用指标、四组优先级、年龄分组 |
+| `internal/httpapi/handlers_health_write.go`（新增） | `POST /health/assess`：成员/日期校验、草稿指标可用性、历史上下文、`stale`；日期与历史查询助手 |
+| `internal/httpapi/handlers_health_config.go`（新增） | `GET /health/config`：指标与规则（含 `currentParams/defaultParams`）、优先级、标准表元信息、话术预览、自定义指标（正常范围/单位锁定/历史值）、提醒设置 |
+| `internal/httpapi/health_permissions.go`（新增） | 有效成员加载（停用/不存在统一 404）、字段级 400 错误构造 |
+| `internal/httpapi/openapi.yaml` | 增加 `health` tag 与三个路径的请求/响应摘要；说明 Bearer Token 不可访问健康接口 |
+| `internal/health/evaluator_test.go`、`internal/httpapi/health_s1_test.go`（新增） | 见 10.3 |
+
+### 10.3 需求映射与自测
+
+| 需求/设计 | 代码位置 | 自测方式与结果 |
+| --- | --- | --- |
+| PRD §7.1 身高 0–<7 岁 P3/P97、7–18 岁 -2SD/+2SD、19 岁退出 | `evaluator.go: evalPercentile` | `TestHeightStandards`：84 月 113.5/113.6/137.4/137.5、81 月 114.4/114.5/132.6、19 岁 `unjudged(no_rule)` 通过 |
+| PRD §7.1 体重 BMI 全年龄分组与边界 | `evaluator.go: evalDerivedBMI`、`metrics.go: ComputeBMI` | `TestWeightBMI`：7 岁 12.5/15.3/17.4/20.8 四档、成人 16.5/18.7/29.4、非法草稿身高回退历史身高日期、缺身高 `missing_height`、缺性别 `missing_sex`、成人无性别仍判定通过；`TestComputeBMIHalfUp` 校验 half-up |
+| PRD §7.1 视力年龄阈值与 <3 岁不判定 | `evaluator.go: evalSimpleRange` | `TestVisionAgeRules`：3/5/6 岁边界、2 岁 `age_not_applicable`、未填生日按 6 岁以上规则通过 |
+| PRD §7.1 血糖分条件五档 | 同上 | `TestBloodGlucoseSubtypes`：空腹/餐后全部边界、沿用上次条件、非法条件字段错误通过 |
+| PRD §7.1 成人血压分级与偏低 | `evaluator.go: evalBloodPressure` | `TestBloodPressureAdult`：正常/正常高值/偏高/明显偏高/偏低、舒张压不小于收缩压字段错误、参考带 120/80 与 90/60 通过 |
+| PRD §7.1 儿童血压查表、极端值兜底、3/17/18 岁切换 | `evaluator.go: evalChildBloodPressure` | `TestBloodPressureChild`：3 岁身高 95 的 P90/P99、偏低、无身高时 145/70 复查、无身高/无性别原因、17 岁身高 182、18 岁转成人通过 |
+| PRD §7.1 体脂成人/儿童与参考带 | `evaluator.go: evalSimpleRange` | `TestBodyFatRules`：儿童 10/25 边界与无参考带、成人女 18/28/32 与参考带、缺性别通过 |
+| PRD §7.5 自定义指标正常范围与补充句 | `rule_type=simple_range`、`prompts.go: metricSupplement` | `TestCustomMetricRange`：偏低/正常/偏高、补充句、参考带、小数位超限、无范围 `no_rule` 通过 |
+| PRD §3.3 资料缺失口径 | `evaluator.go: needsAge/matchRule` | `TestHeightProfileGaps`、`TestProfileGaps`：未填生日身高/体重/体脂 `missing_profile`，视力/血压/血糖按成人；缺性别儿童标准 `missing_sex`、成人 BMI 与视力正常判定通过 |
+| PRD §7.2 趋势话术 first/consecutive/improved/diff | `evaluator.go: trendCondition`、`prompts.go` | `TestPromptConditions`：首次记录、恢复正常、连续同向、儿童身高差值、首次异常补充句通过 |
+| 设计 §2.4 规则参数与话术启动校验 | `config.go: ParseRuleParams`、`prompts.go: checkPromptTemplate` | `TestRuleParamsValidation`：非法等级/方向/上下界/原因/JSON 与坏规则导致 `NewEngine` 失败通过 |
+| 设计 §3.3 `GET /health/meta` | `handlers_health_read.go` | `TestHealthMeta`：`today`、`configVersion` 前缀 `0:` 与 `prompt.1` 后缀、6 指标、4 组优先级、3 个年龄分组、血糖两个条件通过 |
+| 设计 §3.4 `POST /health/assess` | `handlers_health_write.go` | `TestHealthAssess`：身高/体重/血压判定、BMI 与 `usedHeightDate`、`stale` 重算；`TestHealthAssessValidation`：未知成员 404、未知指标 400、未来日期 400、血压双值错误进 `fieldErrors` 通过 |
+| 设计 §3.5 `GET /health/config` | `handlers_health_config.go` | `TestHealthConfigPermission`：普通成员 403、管理员 200、身高两条规则、标准表三张只读、话术预览、提醒默认关闭、自定义指标为空通过 |
+| 设计 §1.2 D3 服务端唯一判定源 | `POST /health/assess` | 前端未实现，S3/S4 复用该接口 |
+
+### 10.4 偏离说明
+
+1. **身高规则参数为平铺 `{"tableKey":"height_for_age"}`**：迁移种子 H1 使用平铺写法，`percentile_lookup` 评价器同时兼容平铺与 `lookup.tableKey` 两种结构（`RuleParams.LookupTable`），不修改 S0 迁移。
+2. **成人血压参考带由 bands 反推**：B2 的 normal 档为兜底条件，无法直接给出区间；`pressureNormalLimits` 从「偏高方向最小阈值」与「偏低方向最大阈值」反推 120/80 与 90/60，管理员改阈值后参考带自动跟随，不加额外参数。
+3. **血压空 bands 判定顺序调整**：B1 有 `lookup` 且无 `bands`，评价器先判查表再判空档，避免被 `unjudgedReason` 误判为不适用。
+4. **儿童身高高于 +2SD**：按 PRD「仅记录不做异常提示」返回 `level=normal`、`direction=high`，图表可显示方向但不计入异常与提醒。
+5. **历史上下文为只读查询**：`PreviousHealthValue`/`LatestHealthValueBefore` 在 S1 提供，供预览与 BMI 回退；记录写入相关查询在 S2 扩展，未提前实现。
+6. **话术矩阵以「年龄组 × 等级/方向」为主**：`condition` 细分正常首次/正常/恢复，连续偏离用后缀追加；仅儿童身高增加 `metricKey` 精确模板以带出差值，其余沿用通用模板 + 指标补充句。
+7. **配置读接口提前返回提醒设置**：`health_reminder_settings`/`recipients` 只读查询在 S1 落地，保证 `/health/config` 响应结构完整；写接口与投递逻辑仍在 S6。
+8. **`/health/config` 未含 `PUT/PATCH`**：按阶段拆分留待 S5，OpenAPI 同步只登记三个只读/预览路径。
+
+## 11. 下一步
+
+1. S2：记录读写与权限（`overview`、`self/today`、`summary`、`records`、`checkin-context`、create/patch/delete、冲突差异、幂等、Token 拒绝）。
+2. S3–S6 按 §11.1 继续；每阶段结束运行 Go/前端测试并提交。
+3. 全部阶段完成后交架构师 G2 review。
+

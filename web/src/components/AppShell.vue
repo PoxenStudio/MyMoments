@@ -27,6 +27,7 @@ const navItems: NavItem[] = [
   { name: 'calendar', label: '行事历', icon: 'calendar' },
   { name: 'tasks', label: '待办', icon: 'tasks' },
   { name: 'timeline', label: '时光轴', icon: 'timeline' },
+  { name: 'finance', label: '记账', icon: 'wallet' },
   { name: 'family', label: '家庭', icon: 'family' },
   { name: 'contacts', label: '联系人', icon: 'contacts' },
   { name: 'messages', label: '留言板', icon: 'messages' },
@@ -75,6 +76,7 @@ const collapsed = computed(() => {
 });
 
 const createActions: { label: string; icon: IconName; to: { name: string; query?: Record<string, string> } }[] = [
+  { label: '记一笔', icon: 'wallet', to: { name: 'finance', query: { new: '1' } } },
   { label: '新建待办', icon: 'tasks', to: { name: 'tasks', query: { new: '1' } } },
   { label: '新建日程', icon: 'calendar', to: { name: 'calendar', query: { new: '1', date: todayISO() } } },
   { label: '写一条留言', icon: 'messages', to: { name: 'messages', query: { new: '1' } } },

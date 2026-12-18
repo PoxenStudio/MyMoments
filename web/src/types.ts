@@ -474,7 +474,8 @@ export interface ApiToken {
 }
 
 export interface SearchResult {
-  type: 'task' | 'event' | 'contact' | 'message' | 'note';
+  type: 'task' | 'event' | 'contact' | 'message' | 'note'
+    | 'finance_entry' | 'finance_record' | 'finance_template' | 'finance_member' | 'finance_contact' | 'finance_tag';
   id: number;
   title: string;
   summary: string | null;

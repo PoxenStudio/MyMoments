@@ -18,6 +18,7 @@ const routes: RouteRecordRaw[] = [
   { path: '/tasks', name: 'tasks', component: () => import('@/views/TasksView.vue'), meta: { title: '待办' } },
   { path: '/timeline', name: 'timeline', component: () => import('@/views/TimelineView.vue'), meta: { title: '时光轴' } },
   { path: '/family', name: 'family', component: () => import('@/views/FamilyView.vue'), meta: { title: '家庭' } },
+  { path: '/finance', name: 'finance', component: () => import('@/views/FinanceView.vue'), meta: { title: '记账' } },
   { path: '/contacts', name: 'contacts', component: () => import('@/views/ContactsView.vue'), meta: { title: '联系人' } },
   { path: '/contacts/:id', name: 'contact-detail', component: () => import('@/views/ContactDetailView.vue'), meta: { title: '联系人详情' } },
   { path: '/messages', name: 'messages', component: () => import('@/views/MessagesView.vue'), meta: { title: '留言板' } },

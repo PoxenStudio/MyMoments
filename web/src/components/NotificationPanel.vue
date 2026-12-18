@@ -35,6 +35,13 @@ function target(item: NotificationItem): { name: string; query: Record<string, s
       return { name: 'messages', query: { open: String(item.sourceId) } };
     case 'note':
       return { name: 'notes', query: { open: String(item.sourceId) } };
+    case 'finance_recurring':
+      return { name: 'finance', query: { tab: 'recurring' } };
+    case 'finance_savings':
+      return { name: 'finance', query: { tab: 'savings' } };
+    case 'finance_budget':
+    case 'finance_festival':
+      return { name: 'finance', query: { tab: 'budget' } };
     default:
       return null;
   }

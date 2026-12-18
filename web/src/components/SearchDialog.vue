@@ -26,6 +26,12 @@ const typeLabels: Record<SearchResult['type'], string> = {
   contact: '联系人',
   message: '留言',
   note: '便签',
+  finance_entry: '账目',
+  finance_record: '档案',
+  finance_template: '周期',
+  finance_member: '成员',
+  finance_contact: '联系人',
+  finance_tag: '标签',
 };
 
 watch(() => props.modelValue, (open) => {
@@ -76,6 +82,22 @@ function open(result: SearchResult): void {
       break;
     case 'note':
       router.push({ name: 'notes', query: { open: String(result.id) } });
+      break;
+    case 'finance_entry':
+      router.push({ name: 'finance', query: { tab: 'ledger', open: String(result.id) } });
+      break;
+    case 'finance_record':
+      router.push({ name: 'finance', query: { tab: 'records' } });
+      break;
+    case 'finance_template':
+      router.push({ name: 'finance', query: { tab: 'recurring' } });
+      break;
+    case 'finance_member':
+    case 'finance_contact':
+      router.push({ name: 'finance', query: { tab: 'exchanges' } });
+      break;
+    case 'finance_tag':
+      router.push({ name: 'finance', query: { tab: 'ledger', tag: result.title.replace(/^#/, '') } });
       break;
   }
 }

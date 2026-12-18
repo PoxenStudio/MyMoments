@@ -71,11 +71,12 @@ import {
   mdiWeatherRainy,
   mdiWeatherSnowy,
   mdiWeatherSunny,
+  mdiWalletOutline,
   mdiWifiOff,
 } from '@mdi/js';
 
 export type IconName =
-  | 'home' | 'calendar' | 'tasks' | 'timeline' | 'family' | 'messages' | 'notes' | 'contacts' | 'settings'
+  | 'home' | 'calendar' | 'tasks' | 'timeline' | 'family' | 'messages' | 'notes' | 'contacts' | 'settings' | 'wallet'
   | 'bell' | 'search' | 'plus' | 'minus' | 'close' | 'check' | 'more' | 'chevron-down' | 'chevron-up'
   | 'chevron-left' | 'chevron-right' | 'arrow-left' | 'arrow-right' | 'clock' | 'map-pin' | 'gift'
   | 'sun' | 'cloud' | 'cloud-rain' | 'cloud-snow' | 'cloud-storm' | 'cloud-fog' | 'moon'
@@ -95,6 +96,7 @@ export const icons: Record<IconName, string> = {
   notes: mdiNoteTextOutline,
   contacts: mdiContactsOutline,
   settings: mdiCogOutline,
+  wallet: mdiWalletOutline,
   bell: mdiBellOutline,
   search: mdiMagnify,
   plus: mdiPlus,

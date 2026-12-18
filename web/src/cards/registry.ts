@@ -12,6 +12,7 @@ import WeatherCard from './WeatherCard.vue';
 import MembersCard from './MembersCard.vue';
 import ContactsCard from './ContactsCard.vue';
 import PhotoAlbumCard from './PhotoAlbumCard.vue';
+import FinanceCard from './FinanceCard.vue';
 
 export interface CardDef {
   id: string;
@@ -37,6 +38,7 @@ export const cardDefs: CardDef[] = [
   { id: 'members', title: '家庭成员', component: MembersCard, icon: 'family', description: '家庭里的每个人', defaultVisible: false, supportsResize: true, path: '/family' },
   { id: 'contacts', title: '通讯录', component: ContactsCard, icon: 'user', description: '常联系的亲友', defaultVisible: false, supportsResize: true, path: '/family' },
   { id: 'photos', title: '照片', component: PhotoAlbumCard, icon: 'image', description: '家庭照片墙，多张照片以走马灯展示', defaultVisible: false, supportsResize: true },
+  { id: 'finance', title: '记账', component: FinanceCard, icon: 'wallet', description: '本月收支、预算进度与最近账目', defaultVisible: false, supportsResize: true, path: '/finance' },
 ];
 
 export const cardRegistry: Record<string, CardDef> = Object.fromEntries(

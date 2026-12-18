@@ -318,6 +318,59 @@ cd web && npm run typecheck && npm run lint && npm run build
 ### 14.5 偏离说明
 
 1. **成员选择不在对话框内切换**：入口已确定成员（本人或健康页选中成员），对话框只允许改日期，避免跨成员误记；如需为他人记录从健康页发起。
+
+## 15. S5 配置写接口与健康设置面板
+
+### 15.1 实施范围
+
+| DS | 本阶段内容 | 状态 |
+| --- | --- | --- |
+| DS-09 | 指标启停、年龄分组排序与默认展开数量、可编辑规则阈值覆盖、恢复默认、自定义指标 CRUD/排序/停用/删除保护 | 完成 |
+| DS-13 | 健康设置面板：指标、排序、自定义指标、标准范围四个分区；健康页与设置页管理员入口 | 完成 |
+
+不属于本阶段：提醒配置写入、提醒投递/通知深链（S6）。
+
+### 15.2 变更清单
+
+| 文件 | 变更要点 |
+| --- | --- |
+| `migrations/0007_health_metric_updated_by.sql`（新增） | `health_metrics.updated_by` 审计列 |
+| `internal/store/health_config_write.go`（新增） | 指标启停、规则覆盖、恢复默认、优先级、自定义指标 CRUD/排序与输入校验、revision 递增 |
+| `internal/health/config.go` | 规则 bands 区间重叠校验（边界一开一闭不算重叠） |
+| `internal/httpapi/handlers_health_config.go` | 8 个配置写 handler、错误码映射、配置版本回写 |
+| `internal/httpapi/server.go` | 配置写路由（均 `requireAdmin`） |
+| `internal/httpapi/health_s5_test.go`（新增） | 指标启停/核心保护、规则覆盖与只读/重叠、恢复默认、优先级合法与非法、自定义指标全生命周期、上限与权限 |
+| `internal/httpapi/openapi.yaml` | 补齐 S5 的 8 条路径 |
+| `web/src/api/health.ts` | 配置类型与 8 个写接口封装 |
+| `web/src/stores/health.ts` | 设置面板开关与关闭 |
+| `web/src/components/health/HealthSettingsPanel.vue`（新增） | 四分区设置面板、保存/恢复默认/删除确认、加载与错误态 |
+| `web/src/components/AppShell.vue` | 全局挂载设置面板 |
+| `web/src/views/HealthView.vue` | 管理员「健康设置」入口 |
+| `web/src/views/SettingsView.vue` | 家庭设置内「健康信息 → 打开健康设置」入口 |
+
+### 15.3 需求映射与自测
+
+| 需求/设计 | 代码位置 | 自测方式与结果 |
+| --- | --- | --- |
+| 设计 §3.7 指标启停 | `SetHealthMetricEnabled`、`PATCH /health/config/metrics/{key}` | 测试：血糖停用成功且配置刷新；身高停用返回 422 `health.metric_not_toggleable`；未知指标 404；浏览器实测停用/启用血糖 toast 与按钮状态通过 |
+| 设计 §3.7 规则覆盖 | `SaveHealthRuleOverride`、`PUT /health/config/standard-rules/{ruleId}` | 测试：视力 6 岁+ 规则改为 5.1 后 `isOverride=true`；bands 重叠返回 400；查表规则返回 422 `health.rule_not_editable`；恢复默认后 `isOverride=false` |
+| 设计 §3.7 恢复默认 | `RestoreHealthDefaults`、`POST /health/config/restore-defaults` | 测试：`scope=rules` 生效，非法 scope 400 |
+| 设计 §4.5 排序 | `SaveHealthPriorities`、`PUT /health/config/priority` | 测试：反转 child 顺序保存后回读一致；展开数量 9 或未知分组返回 400 |
+| 设计 §3.7 自定义指标 | `Create/Update/Delete/ReorderHealthMetrics` | 测试：创建腰围、重名 409、单位超长 400、已有历史值后改单位 409、删除 409、停用后从 meta 消失、排序生效、不完整排序 400、超过 20 个返回 422 |
+| 设计 §4.5 设置面板 | `HealthSettingsPanel.vue` | 浏览器实测：四个分区均渲染与切换，指标列表、排序分组、自定义指标表单、标准范围输入可用；无横向溢出（671px 视口） |
+| D10 权限 | `requireAdmin` | 测试：成员读取配置、启停指标、创建自定义指标均 403 |
+
+### 15.4 UI 检查（impeccable）
+
+- 已运行 `impeccable context --target web/src/components/health/HealthSettingsPanel.vue`，沿用仓库既有 token 与基础组件；编辑前读取 `reference/craft-floor.md`。
+- `impeccable detect` 对面板与两个入口文件返回空数组（无机械问题）。
+- 浏览器验收：对话框内四个分区切换正常；指标停用/启用提示与状态同步；窄屏无横向滚动。修复项：停用失败时明确提示后端错误，不静默。
+
+### 15.5 偏离说明
+
+1. **成人血压组合阈值只读**：bands 由 `match:any` + 收缩压/舒张压 conditions 组成，当前面板展示级别与方向并标注「组合阈值只读」，避免用单值输入破坏组合语义；后续如需可编辑将补双字段条件编辑器。
+2. **分组顺序不开放拖拽**：四个年龄分组本身固定，仅开放组内指标顺序与默认展开数量，避免无意义的组间移动。
+3. **恢复默认不弹确认**：与设计一致，恢复默认可再次编辑覆盖；通过 toast 即时反馈结果。
 2. **删除不包幂等键**：与后端 DELETE 语义一致，重复删除提示「已被家人删除」并刷新。
 3. **冲突二次确认**：选择「保留我的修改」后会以最新版本重新载入，仅保留与最新值不同的我的字段，用户再次点击保存即完成二次确认。
 

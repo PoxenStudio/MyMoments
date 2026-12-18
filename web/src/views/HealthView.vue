@@ -15,6 +15,7 @@ import AppStatusTag from '@/components/base/AppStatusTag.vue';
 import HealthTrendChart from '@/components/health/HealthTrendChart.vue';
 import { useHealthStore } from '@/stores/health';
 import { useHealthCheckinStore } from '@/stores/healthCheckin';
+import { useAuthStore } from '@/stores/auth';
 import { useToastStore } from '@/stores/toast';
 import { avatarUrl } from '@/utils/avatar';
 import { formatDateCN, formatShortDate, todayISO } from '@/utils/chrono';
@@ -29,6 +30,7 @@ import {
 
 const store = useHealthStore();
 const checkin = useHealthCheckinStore();
+const auth = useAuthStore();
 const toast = useToastStore();
 const route = useRoute();
 const router = useRouter();
@@ -139,6 +141,9 @@ function memberLevel(member: (typeof store.overview)[number]): { tone: 'neutral'
         <p class="at-page__subtitle">记录家人的身高、体重与日常指标，变化一眼看清。</p>
       </div>
       <div v-if="selected" class="at-page__actions">
+        <AppButton v-if="auth.isAdmin" variant="ghost" @click="store.openSettings()">
+          <AppIcon name="settings" :size="16" />健康设置
+        </AppButton>
         <AppButton variant="outline" @click="openCheckin(selected.id)">
           <AppIcon name="shield" :size="16" />为{{ selected.displayName }}打卡
         </AppButton>

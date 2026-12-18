@@ -300,7 +300,63 @@ func (p *RuleParams) validate(metricKey, ruleType string) error {
 	if p.Lookup != nil && strings.TrimSpace(p.Lookup.TableKey) == "" {
 		return fmt.Errorf("health rule params for %s/%s: lookup tableKey required", metricKey, ruleType)
 	}
+	if err := p.validateOverlaps(); err != nil {
+		return fmt.Errorf("health rule params for %s/%s: %w", metricKey, ruleType, err)
+	}
 	return nil
+}
+
+type bandInterval struct {
+	min, max       int64
+	hasMin, hasMax bool
+	minInc, maxInc bool
+}
+
+func (p *RuleParams) validateOverlaps() error {
+	intervals := make([]bandInterval, 0, len(p.Bands))
+	for _, band := range p.Bands {
+		if len(band.Conditions) > 0 || (band.Min == nil && band.Max == nil) {
+			continue
+		}
+		item := bandInterval{minInc: true, maxInc: true}
+		if band.Min != nil {
+			item.min, item.hasMin = int64(*band.Min), true
+			item.minInc = band.minInclusive()
+		}
+		if band.Max != nil {
+			item.max, item.hasMax = int64(*band.Max), true
+			item.maxInc = band.maxInclusive()
+		}
+		intervals = append(intervals, item)
+	}
+	for i := 0; i < len(intervals); i++ {
+		for j := i + 1; j < len(intervals); j++ {
+			if intervalsOverlap(intervals[i], intervals[j]) {
+				return fmt.Errorf("bands %d and %d overlap", i, j)
+			}
+		}
+	}
+	return nil
+}
+
+func intervalsOverlap(a, b bandInterval) bool {
+	if a.hasMax && b.hasMin {
+		if a.max < b.min {
+			return false
+		}
+		if a.max == b.min && !(a.maxInc && b.minInc) {
+			return false
+		}
+	}
+	if b.hasMax && a.hasMin {
+		if b.max < a.min {
+			return false
+		}
+		if b.max == a.min && !(b.maxInc && a.minInc) {
+			return false
+		}
+	}
+	return true
 }
 
 // NormalRange 返回 normal 档的上下界与是否存在，缺失的一端返回 false。

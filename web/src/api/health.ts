@@ -312,6 +312,91 @@ export interface HealthRecordDeletedDetails {
   recordDate: string;
 }
 
+export interface HealthRuleConfig {
+  ruleId: number;
+  ruleType: string;
+  ageMin: number | null;
+  ageMax: number | null;
+  sex: string;
+  subtype: string | null;
+  editable: boolean;
+  isOverride: boolean;
+  rangeText: string;
+  sourceNote: string;
+  currentParams: Record<string, unknown>;
+  defaultParams: Record<string, unknown>;
+}
+
+export interface HealthConfigMetric extends HealthMetricMeta {
+  sortOrder: number;
+  rules: HealthRuleConfig[];
+}
+
+export interface HealthPriorityConfig {
+  group: string;
+  orderedKeys: string[];
+  primaryCount: number;
+  defaultOrder: string[];
+  defaultPrimaryCount: number;
+  updatedAt: number;
+}
+
+export interface HealthCustomMetric {
+  id: number;
+  key: string;
+  name: string;
+  unit: string;
+  decimals: number;
+  enabled: boolean;
+  sortOrder: number;
+  normalMin: string | null;
+  normalMax: string | null;
+  lowPrompt: string;
+  highPrompt: string;
+  hasHistoryValues: boolean;
+  unitLocked: boolean;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface HealthReminderConfig {
+  enabled: boolean;
+  recipientUserIds: number[];
+  recipients: { id: number; displayName: string; relation: string | null; active: boolean }[];
+  pausedNoRecipients: boolean;
+  updatedBy: { id: number; displayName: string; relation: string | null; active: boolean } | null;
+  updatedAt: number;
+}
+
+export interface HealthConfig {
+  configVersion: string;
+  metrics: HealthConfigMetric[];
+  priorities: HealthPriorityConfig[];
+  standards: { version: string; source: string; availableTables: string[]; readonly: boolean };
+  prompts: { version: string; readonly: boolean; preview: unknown[] };
+  customMetrics: HealthCustomMetric[];
+  reminder: HealthReminderConfig;
+}
+
+export interface HealthCustomMetricPayload {
+  name?: string;
+  unit?: string;
+  decimals?: number;
+  normalMin?: string;
+  normalMax?: string;
+  lowPrompt?: string;
+  highPrompt?: string;
+  enabled?: boolean;
+  sortOrder?: number;
+  clearNormalRange?: boolean;
+}
+
+export interface HealthPriorityPayload {
+  group: string;
+  orderedKeys: string[];
+  primaryCount: number;
+}
+
 const memberPath = (memberId: number, suffix: string): string => `/health/members/${memberId}${suffix}`;
 
 export const healthApi = {
@@ -357,5 +442,32 @@ export const healthApi = {
   },
   deleteRecord(memberId: number, recordId: number, baseVersion: number): Promise<void> {
     return api.del<void>(`${memberPath(memberId, '/records')}/${recordId}`, { baseVersion });
+  },
+  config(signal?: AbortSignal): Promise<HealthConfig> {
+    return api.get<HealthConfig>('/health/config', undefined, signal);
+  },
+  toggleMetric(key: string, enabled: boolean): Promise<{ configVersion: string }> {
+    return api.patch<{ configVersion: string }>(`/health/config/metrics/${encodeURIComponent(key)}`, { enabled });
+  },
+  saveRule(ruleId: number, params: Record<string, unknown>): Promise<{ configVersion: string }> {
+    return api.put<{ configVersion: string }>(`/health/config/standard-rules/${ruleId}`, { params });
+  },
+  restoreDefaults(scope: 'rules' | 'priority' | 'all'): Promise<{ configVersion: string }> {
+    return api.post<{ configVersion: string }>('/health/config/restore-defaults', { scope });
+  },
+  savePriority(groups: HealthPriorityPayload[]): Promise<{ configVersion: string }> {
+    return api.put<{ configVersion: string }>('/health/config/priority', { groups });
+  },
+  createCustomMetric(payload: HealthCustomMetricPayload): Promise<{ configVersion: string; metricId: number }> {
+    return api.post<{ configVersion: string; metricId: number }>('/health/config/custom-metrics', payload);
+  },
+  updateCustomMetric(id: number, payload: HealthCustomMetricPayload): Promise<{ configVersion: string }> {
+    return api.patch<{ configVersion: string }>(`/health/config/custom-metrics/${id}`, payload);
+  },
+  deleteCustomMetric(id: number): Promise<void> {
+    return api.del<void>(`/health/config/custom-metrics/${id}`);
+  },
+  reorderCustomMetrics(metricIds: number[]): Promise<{ configVersion: string }> {
+    return api.put<{ configVersion: string }>('/health/config/custom-metrics/order', { metricIds });
   },
 };

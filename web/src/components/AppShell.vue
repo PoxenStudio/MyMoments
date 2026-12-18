@@ -13,6 +13,7 @@ import StyleQuickMenu from './business/StyleQuickMenu.vue';
 import SearchDialog from './SearchDialog.vue';
 import NotificationPanel from './NotificationPanel.vue';
 import HealthCheckinDialog from './health/HealthCheckinDialog.vue';
+import HealthSettingsPanel from './health/HealthSettingsPanel.vue';
 import { useHealthCheckinStore } from '@/stores/healthCheckin';
 import type { IconName } from './base/icons';
 import { todayISO } from '@/utils/chrono';
@@ -504,6 +505,7 @@ async function toggleScheme(): Promise<void> {
     </AppDialog>
 
     <HealthCheckinDialog />
+    <HealthSettingsPanel />
     <SearchDialog v-model="searchOpen" />
     <NotificationPanel v-model="notifOpen" />
   </div>

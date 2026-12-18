@@ -3,6 +3,7 @@ import { computed, onMounted, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { ApiError, api } from '@/api/client';
 import { useAuthStore } from '@/stores/auth';
+import { useHealthStore } from '@/stores/health';
 import { useToastStore } from '@/stores/toast';
 import { avatarUrl, uploadAvatar } from '@/utils/avatar';
 import { relationOptions } from '@/data/relations';
@@ -21,6 +22,7 @@ import StyleSettingsPanel from '@/components/business/StyleSettingsPanel.vue';
 import WeatherSettingsDialog from '@/components/business/WeatherSettingsDialog.vue';
 
 const auth = useAuthStore();
+const health = useHealthStore();
 const toast = useToastStore();
 const router = useRouter();
 
@@ -248,6 +250,13 @@ onMounted(() => {
             <AppButton type="submit" :loading="householdSaving">保存设置</AppButton>
           </div>
         </form>
+        <div class="settings__pref-row settings__health">
+          <div>
+            <p class="settings__account-label">健康信息</p>
+            <p class="settings__account-hint">指标启停、年龄分组排序、标准范围、自定义指标与超范围提醒。</p>
+          </div>
+          <AppButton variant="outline" size="sm" @click="health.openSettings()">打开健康设置</AppButton>
+        </div>
       </AppPanel>
 
       <AppPanel title="记账" subtitle="记账通知偏好、成员财务授权与审计。" :class="'settings__card--full'">
@@ -290,6 +299,12 @@ onMounted(() => {
 
 .settings__card--full {
   grid-column: 1 / -1;
+}
+
+.settings__health {
+  margin-top: var(--at-space-4);
+  padding-top: var(--at-space-4);
+  border-top: 1px solid var(--at-color-hairline);
 }
 
 .settings__api {

@@ -1403,6 +1403,178 @@ paths:
         '200': { description: '{ configVersion, metrics, priorities, standards, prompts, customMetrics, reminder }' }
         '403': { description: 非管理员或 Bearer Token 不能读取配置 }
         '401': { $ref: '#/components/responses/Unauthorized' }
+  /health/config/metrics/{key}:
+    patch:
+      tags: [health]
+      summary: 启停内置指标（仅管理员，核心指标不可停用）
+      security:
+        - cookieAuth: []
+      parameters:
+        - { name: key, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled]
+              properties:
+                enabled: { type: boolean }
+      responses:
+        '200': { description: '{ configVersion, metricKey, enabled }' }
+        '404': { description: 指标不存在 }
+        '422': { description: 'health.metric_not_toggleable：核心指标固定启用' }
+  /health/config/standard-rules/{ruleId}:
+    put:
+      tags: [health]
+      summary: 覆盖可编辑规则的阈值参数（仅管理员）
+      security:
+        - cookieAuth: []
+      parameters:
+        - { name: ruleId, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [params]
+              properties:
+                params: { type: object, description: simple_range/derived_bmi/blood_pressure 的 bands 等参数 }
+      responses:
+        '200': { description: '{ configVersion, ruleId }' }
+        '400': { description: 'validation.invalid_field：参数非法或区间重叠' }
+        '404': { description: 规则不存在 }
+        '422': { description: 'health.rule_not_editable：标准表或查表规则只读' }
+  /health/config/restore-defaults:
+    post:
+      tags: [health]
+      summary: 恢复默认阈值或排序（仅管理员）
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [scope]
+              properties:
+                scope: { type: string, enum: [rules, priority, all] }
+      responses:
+        '200': { description: '{ configVersion, scope }' }
+        '400': { description: scope 不合法 }
+  /health/config/priority:
+    put:
+      tags: [health]
+      summary: 保存年龄分组指标顺序与默认展开数量（仅管理员）
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [groups]
+              properties:
+                groups:
+                  type: array
+                  items:
+                    type: object
+                    required: [group, orderedKeys, primaryCount]
+                    properties:
+                      group: { type: string, enum: [child, young, middle_aged, general] }
+                      orderedKeys: { type: array, items: { type: string } }
+                      primaryCount: { type: integer, minimum: 1, maximum: 6 }
+      responses:
+        '200': { description: '{ configVersion }' }
+        '400': { description: 'validation.invalid_field：分组、顺序或展开数量不合法' }
+  /health/config/custom-metrics:
+    post:
+      tags: [health]
+      summary: 新增自定义指标（仅管理员，最多 20 个）
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string }
+                unit: { type: string }
+                decimals: { type: integer, minimum: 0, maximum: 2 }
+                normalMin: { type: string }
+                normalMax: { type: string }
+                lowPrompt: { type: string }
+                highPrompt: { type: string }
+      responses:
+        '201': { description: '{ configVersion, metricId }' }
+        '400': { description: 'validation.invalid_field：名称、单位或范围不合法' }
+        '409': { description: 'health.metric_name_taken：名称重复' }
+        '422': { description: 'health.metric_limit_reached：超过 20 个' }
+  /health/config/custom-metrics/order:
+    put:
+      tags: [health]
+      summary: 保存自定义指标顺序（仅管理员）
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [metricIds]
+              properties:
+                metricIds: { type: array, items: { type: integer }, description: 必须覆盖全部自定义指标 }
+      responses:
+        '200': { description: '{ configVersion }' }
+        '400': { description: 指标列表不完整或含非法指标 }
+  /health/config/custom-metrics/{id}:
+    patch:
+      tags: [health]
+      summary: 修改自定义指标（仅管理员）
+      security:
+        - cookieAuth: []
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string }
+                unit: { type: string }
+                decimals: { type: integer }
+                normalMin: { type: string }
+                normalMax: { type: string }
+                lowPrompt: { type: string }
+                highPrompt: { type: string }
+                enabled: { type: boolean }
+                sortOrder: { type: integer }
+                clearNormalRange: { type: boolean }
+      responses:
+        '200': { description: '{ configVersion, metricId }' }
+        '400': { description: 'validation.invalid_field：参数不合法' }
+        '404': { description: 自定义指标不存在 }
+        '409': { description: 'health.metric_name_taken / health.unit_locked' }
+    delete:
+      tags: [health]
+      summary: 删除无历史值的自定义指标（仅管理员）
+      security:
+        - cookieAuth: []
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '204': { description: 已删除 }
+        '404': { description: 自定义指标不存在 }
+        '409': { description: 'health.metric_in_use：已有历史值，只能停用' }
 components:
   securitySchemes:
     cookieAuth:

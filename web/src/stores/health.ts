@@ -44,6 +44,7 @@ export const useHealthStore = defineStore('health', () => {
   const summary = ref<HealthSummary | null>(null);
   const records = ref<HealthRecordItem[]>([]);
   const nextCursor = ref('');
+  const settingsOpen = ref(false);
 
   const loading = reactive({ meta: false, overview: false, summary: false, records: false });
   const errors = reactive({ overview: '', summary: '', records: '' });
@@ -185,10 +186,19 @@ export const useHealthStore = defineStore('health', () => {
     summary.value = null;
     records.value = [];
     nextCursor.value = '';
+    settingsOpen.value = false;
     errors.overview = '';
     errors.summary = '';
     errors.records = '';
     writeSelectedMember(null);
+  }
+
+  function openSettings(): void {
+    settingsOpen.value = true;
+  }
+
+  function closeSettings(): void {
+    settingsOpen.value = false;
   }
 
   return {
@@ -203,6 +213,7 @@ export const useHealthStore = defineStore('health', () => {
     summary,
     records,
     nextCursor,
+    settingsOpen,
     loading,
     errors,
     loadMeta,
@@ -216,5 +227,7 @@ export const useHealthStore = defineStore('health', () => {
     initialize,
     reload,
     reset,
+    openSettings,
+    closeSettings,
   };
 });

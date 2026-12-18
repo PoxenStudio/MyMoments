@@ -2,6 +2,8 @@
 import { computed } from 'vue';
 import { useRouter } from 'vue-router';
 import { useNotificationStore } from '@/stores/family';
+import { useToastStore } from '@/stores/toast';
+import { healthApi } from '@/api/health';
 import { formatTimestamp } from '@/utils/chrono';
 import AppDialog from './base/AppDialog.vue';
 import AppButton from './base/AppButton.vue';
@@ -14,6 +16,7 @@ const emit = defineEmits<{ 'update:modelValue': [value: boolean] }>();
 
 const router = useRouter();
 const store = useNotificationStore();
+const toast = useToastStore();
 
 const sorted = computed(() =>
   [...store.items].sort((a, b) => {
@@ -49,6 +52,18 @@ function target(item: NotificationItem): { name: string; query: Record<string, s
 
 async function open(item: NotificationItem): Promise<void> {
   if (!item.readAt) await store.markRead(item.id);
+  if (item.sourceType === 'health_reminder') {
+    emit('update:modelValue', false);
+    try {
+      const target = await healthApi.reminderTarget(item.sourceId);
+      if (!target.memberActive) toast.push(`${target.memberName}已停用，仅可查看历史记录`);
+      router.push({ name: 'health', query: { member: String(target.memberId), date: target.recordDate } });
+    } catch {
+      toast.error('这条提醒指向的记录已失效');
+      router.push({ name: 'health' });
+    }
+    return;
+  }
   const dest = target(item);
   emit('update:modelValue', false);
   if (dest) router.push(dest);

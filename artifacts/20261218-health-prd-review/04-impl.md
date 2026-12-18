@@ -371,6 +371,55 @@ cd web && npm run typecheck && npm run lint && npm run build
 1. **成人血压组合阈值只读**：bands 由 `match:any` + 收缩压/舒张压 conditions 组成，当前面板展示级别与方向并标注「组合阈值只读」，避免用单值输入破坏组合语义；后续如需可编辑将补双字段条件编辑器。
 2. **分组顺序不开放拖拽**：四个年龄分组本身固定，仅开放组内指标顺序与默认展开数量，避免无意义的组间移动。
 3. **恢复默认不弹确认**：与设计一致，恢复默认可再次编辑覆盖；通过 toast 即时反馈结果。
+
+## 16. S6 超范围提醒与通知深链
+
+### 16.1 实施范围
+
+| DS | 本阶段内容 | 状态 |
+| --- | --- | --- |
+| DS-10 | 超范围提醒开关/接收人、保存后评估与原子占位、逐收件人站内通知幂等投递、启动补偿、通知点击目标解析 | 完成 |
+| DS-14 | 设置面板「提醒」分区、通知面板 `health_reminder` 点击解析并跳转健康页 | 完成 |
+
+### 16.2 变更清单
+
+| 文件 | 变更要点 |
+| --- | --- |
+| `internal/health/reminder.go`（新增） | 异常项快照、摘要格式化（最多 3 项、≤200 字）、日期与单位处理 |
+| `internal/store/health_reminders.go` | 提醒配置事务保存、日志原子占位、投递/补投状态机、启动补偿扫描、通知目标解析 |
+| `internal/httpapi/handlers_health_config.go` | `PUT /health/config/reminder`：接收人去重/有效性校验、开启必须选人、返回最新 reminder |
+| `internal/httpapi/handlers_health_write.go` | 保存成功后 best-effort 评估并投递提醒，失败仅记 `slog.Warn` |
+| `internal/httpapi/handlers_health_read.go` | `GET /health/reminder-logs/{id}/target` |
+| `internal/httpapi/server.go` | 提醒配置与目标解析路由 |
+| `cmd/server/main.go` | 启动后 5 秒超时执行一次 `ReconcileHealthReminders`，不注册周期任务 |
+| `internal/httpapi/health_s6_test.go`（新增） | 提醒配置校验/权限、投递与操作者排除、同日去重、正常记录不提醒、启动补偿幂等 |
+| `internal/httpapi/openapi.yaml` | 提醒配置与提醒目标路径 |
+| `web/src/components/health/HealthSettingsPanel.vue` | 新增「提醒」分区：开关、接收成员复选、暂停提示 |
+| `web/src/components/NotificationPanel.vue` | `health_reminder` 点击先解析目标，再跳 `/health?member=&date=`；失效/停用提示 |
+| `web/src/views/HealthView.vue` | 深链日期定位：切换全部范围并高亮当天记录 |
+| `web/src/api/health.ts` | 提醒配置保存与目标解析封装 |
+
+### 16.3 需求映射与自测
+
+| 需求/设计 | 代码位置 | 自测方式与结果 |
+| --- | --- | --- |
+| 设计 §3.8 提醒配置 | `SaveHealthReminderConfig`、`PUT /health/config/reminder` | 测试：开启未选人 422；不存在/停用接收人 400；重复 ID 去重；成员调用 403；保存不改变判定 `configVersion` |
+| 设计 §3.8 触发与占位 | `dispatchHealthReminder`、`OccupyHealthReminderLog` | 测试：成员本人打卡视力 4.0，日志 `delivered`、接收人仅管理员；摘要含「视力」「偏低」；同日冲突不产生第二条日志；正常记录不写日志 |
+| 设计 §3.8 投递幂等 | `DeliverHealthReminder`、`insertHealthNotification` | 测试：`inbox_notifications` 幂等键唯一；操作者不收自己的提醒；目标解析返回成员与日期 |
+| 设计 §3.8 启动补偿 | `ReconcileHealthReminders`、`cmd/server/main.go` | 测试：手工 pending 日志经补偿变 `delivered`、`attempts=1`、通知写入；第二次扫描为 0 |
+| 设计 §4.6 通知点击 | `NotificationPanel.vue`、`HealthView.vue` | 浏览器实测：点击「木木 视力提醒」跳到健康页并选中木木，当天记录高亮；提醒分区开启并保存出现成功 toast |
+| D10 权限 | `requireAdmin` / `requireAuth` | 提醒配置仅管理员；目标解析任意有效成员可读，Token 继续按现有规则拒绝 `/health/*` |
+
+### 16.4 UI 检查（impeccable）
+
+- `impeccable detect` 对设置面板、通知面板与健康页返回空数组。
+- 浏览器验收：提醒分区开关、成员复选、保存提示正常；五个分区标签在窄屏仍单行显示，无横向滚动。
+
+### 16.5 偏离说明
+
+1. **保存后同步投递**：按设计采用同步 best-effort，投递失败不回滚打卡、不影响响应；失败状态由启动补偿兜底。
+2. **同一成员同一天只提醒一次**：即使后续编辑首次出现新的异常指标，也受唯一占位约束不再发送，符合 PRD 的合并口径。
+3. **通知深链高亮当天记录**：除跳转与选中成员外，额外把记录范围切到全部并高亮当天行，避免用户还需手动翻找。
 2. **删除不包幂等键**：与后端 DELETE 语义一致，重复删除提示「已被家人删除」并刷新。
 3. **冲突二次确认**：选择「保留我的修改」后会以最新版本重新载入，仅保留与最新值不同的我的字段，用户再次点击保存即完成二次确认。
 

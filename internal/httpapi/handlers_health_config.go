@@ -428,6 +428,50 @@ func (s *Server) handleHealthPriorityPut(w http.ResponseWriter, r *http.Request)
 	s.writeHealthConfigVersion(r.Context(), w, http.StatusOK, nil)
 }
 
+func (s *Server) handleHealthReminderPut(w http.ResponseWriter, r *http.Request) {
+	actor, _ := currentUser(r)
+	var req struct {
+		Enabled          *bool   `json:"enabled"`
+		RecipientUserIDs []int64 `json:"recipientUserIDs"`
+	}
+	if err := decodeJSON(r, &req); err != nil {
+		writeError(w, err)
+		return
+	}
+	if req.Enabled == nil {
+		writeError(w, healthValidationError("缺少提醒开关", "enabled", "请提供 enabled"))
+		return
+	}
+	seen := make(map[int64]bool, len(req.RecipientUserIDs))
+	recipients := make([]int64, 0, len(req.RecipientUserIDs))
+	for _, id := range req.RecipientUserIDs {
+		if id <= 0 || seen[id] {
+			continue
+		}
+		user, err := s.store.GetUserByID(r.Context(), id)
+		if err != nil || user.Status != "active" {
+			writeError(w, healthValidationError("接收人不可用", "recipientUserIDs", "只能选择有效的家庭成员"))
+			return
+		}
+		seen[id] = true
+		recipients = append(recipients, id)
+	}
+	if *req.Enabled && len(recipients) == 0 {
+		writeError(w, &APIError{Status: http.StatusUnprocessableEntity, Code: "health.reminder_recipients_required", Message: "开启提醒时至少选择一位接收人"})
+		return
+	}
+	if err := s.store.SaveHealthReminderConfig(r.Context(), *req.Enabled, recipients, actor.ID); err != nil {
+		writeError(w, serverError(err))
+		return
+	}
+	cfg, err := s.store.GetHealthReminderConfig(r.Context())
+	if err != nil {
+		writeError(w, serverError(err))
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"reminder": s.reminderView(r.Context(), cfg)})
+}
+
 type healthCustomMetricRequest struct {
 	Name             *string `json:"name"`
 	Unit             *string `json:"unit"`

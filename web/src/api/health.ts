@@ -391,6 +391,13 @@ export interface HealthCustomMetricPayload {
   clearNormalRange?: boolean;
 }
 
+export interface HealthReminderTarget {
+  memberId: number;
+  recordDate: string;
+  memberName: string;
+  memberActive: boolean;
+}
+
 export interface HealthPriorityPayload {
   group: string;
   orderedKeys: string[];
@@ -469,5 +476,11 @@ export const healthApi = {
   },
   reorderCustomMetrics(metricIds: number[]): Promise<{ configVersion: string }> {
     return api.put<{ configVersion: string }>('/health/config/custom-metrics/order', { metricIds });
+  },
+  saveReminder(payload: { enabled: boolean; recipientUserIds: number[] }): Promise<{ reminder: HealthReminderConfig }> {
+    return api.put<{ reminder: HealthReminderConfig }>('/health/config/reminder', payload);
+  },
+  reminderTarget(logId: number): Promise<HealthReminderTarget> {
+    return api.get<HealthReminderTarget>(`/health/reminder-logs/${logId}/target`);
   },
 };

@@ -18,9 +18,10 @@ import {
   type HealthPriorityPayload,
 } from '@/api/health';
 import { useHealthStore } from '@/stores/health';
+import { useFamilyStore } from '@/stores/family';
 import { useToastStore } from '@/stores/toast';
 
-type SettingsTab = 'metrics' | 'order' | 'custom' | 'rules';
+type SettingsTab = 'metrics' | 'order' | 'custom' | 'rules' | 'reminder';
 
 interface BandDraft {
   level: string;
@@ -54,6 +55,7 @@ interface CustomDraft {
 }
 
 const store = useHealthStore();
+const family = useFamilyStore();
 const toast = useToastStore();
 
 const config = ref<HealthConfig | null>(null);
@@ -63,6 +65,7 @@ const tab = ref<SettingsTab>('metrics');
 const savingKey = ref('');
 const priorityDraft = ref<HealthPriorityPayload[]>([]);
 const ruleDrafts = ref<RuleDraft[]>([]);
+const reminderDraft = reactive({ enabled: false, recipientUserIds: [] as number[] });
 const customDrafts = reactive<Record<number, CustomDraft>>({});
 const deleteTarget = ref<HealthCustomMetric | null>(null);
 const deleting = ref(false);
@@ -98,6 +101,7 @@ const customMetrics = computed(() => (config.value?.customMetrics ?? []).slice()
 watch(() => store.settingsOpen, (value) => {
   if (value) {
     tab.value = 'metrics';
+    void family.load();
     void loadConfig();
   }
 });
@@ -123,6 +127,8 @@ async function loadConfig(): Promise<void> {
 }
 
 function buildDrafts(source: HealthConfig): void {
+  reminderDraft.enabled = source.reminder.enabled;
+  reminderDraft.recipientUserIds = [...source.reminder.recipientUserIds];
   priorityDraft.value = source.priorities.map((priority) => ({
     group: priority.group,
     orderedKeys: [...priority.orderedKeys],
@@ -228,6 +234,35 @@ async function restoreDefaults(scope: 'rules' | 'priority'): Promise<void> {
 
 function metricName(key: string): string {
   return config.value?.metrics.find((metric) => metric.key === key)?.name ?? key;
+}
+
+function toggleReminderRecipient(id: number): void {
+  const index = reminderDraft.recipientUserIds.indexOf(id);
+  if (index >= 0) {
+    reminderDraft.recipientUserIds = reminderDraft.recipientUserIds.filter((item) => item !== id);
+    return;
+  }
+  reminderDraft.recipientUserIds = [...reminderDraft.recipientUserIds, id];
+}
+
+async function saveReminder(): Promise<void> {
+  if (reminderDraft.enabled && !reminderDraft.recipientUserIds.length) {
+    toast.error('开启提醒时至少选择一位接收人');
+    return;
+  }
+  savingKey.value = 'reminder';
+  try {
+    const result = await healthApi.saveReminder({
+      enabled: reminderDraft.enabled,
+      recipientUserIds: reminderDraft.recipientUserIds,
+    });
+    if (config.value) config.value.reminder = result.reminder;
+    toast.push(reminderDraft.enabled ? '超范围提醒已开启' : '超范围提醒已关闭');
+  } catch (err) {
+    toast.error(messageOf(err));
+  } finally {
+    savingKey.value = '';
+  }
 }
 
 async function saveRule(draft: RuleDraft): Promise<void> {
@@ -377,6 +412,7 @@ function directionLabel(direction: string): string {
         <button type="button" role="tab" :aria-selected="tab === 'order'" :class="{ 'is-active': tab === 'order' }" @click="tab = 'order'">排序</button>
         <button type="button" role="tab" :aria-selected="tab === 'custom'" :class="{ 'is-active': tab === 'custom' }" @click="tab = 'custom'">自定义指标</button>
         <button type="button" role="tab" :aria-selected="tab === 'rules'" :class="{ 'is-active': tab === 'rules' }" @click="tab = 'rules'">标准范围</button>
+        <button type="button" role="tab" :aria-selected="tab === 'reminder'" :class="{ 'is-active': tab === 'reminder' }" @click="tab = 'reminder'">提醒</button>
       </nav>
 
       <section v-if="tab === 'metrics'" class="settings__section">
@@ -543,7 +579,7 @@ function directionLabel(direction: string): string {
         </div>
       </section>
 
-      <section v-else class="settings__section">
+      <section v-else-if="tab === 'rules'" class="settings__section">
         <p class="settings__hint">只展示可调整的固定阈值；儿童青少年标准表与查表类规则只读。保存后立即影响新记录的判定。</p>
         <div v-for="draft in ruleDrafts" :key="draft.ruleId" class="settings__rule">
           <header class="settings__rule-head">
@@ -578,6 +614,43 @@ function directionLabel(direction: string): string {
         </div>
         <p v-if="!ruleDrafts.length" class="settings__hint">当前没有可调整的固定阈值。</p>
       </section>
+
+      <section v-else class="settings__section">
+        <p class="settings__hint">开启后，家人打卡出现超范围指标时，会向选中的家庭成员发送站内通知；操作者本人不会收到自己的提醒。同一位成员同一天只提醒一次。</p>
+        <div class="settings__row">
+          <div>
+            <strong>超范围提醒</strong>
+            <span class="settings__meta">{{ reminderDraft.enabled ? '已开启' : '已关闭' }}</span>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            :aria-checked="reminderDraft.enabled"
+            class="settings__switch"
+            :class="{ 'is-on': reminderDraft.enabled }"
+            @click="reminderDraft.enabled = !reminderDraft.enabled"
+          >
+            <span />
+          </button>
+        </div>
+        <div class="settings__recipients">
+          <p class="settings__field-label">接收成员</p>
+          <label v-for="member in family.activeMembers" :key="member.id" class="settings__recipient">
+            <input
+              type="checkbox"
+              :checked="reminderDraft.recipientUserIds.includes(member.id)"
+              @change="toggleReminderRecipient(member.id)"
+            />
+            <span>{{ member.displayName }}</span>
+            <span v-if="member.relation" class="settings__meta">{{ member.relation }}</span>
+          </label>
+          <p v-if="!family.activeMembers.length" class="settings__hint">还没有有效成员。</p>
+        </div>
+        <div class="settings__actions">
+          <AppButton size="sm" :loading="savingKey === 'reminder'" @click="saveReminder">保存提醒设置</AppButton>
+        </div>
+        <p v-if="config.reminder.pausedNoRecipients" class="settings__warning">当前已开启但没有有效接收人，提醒处于暂停状态。</p>
+      </section>
     </div>
 
     <template #footer>
@@ -608,7 +681,8 @@ function directionLabel(direction: string): string {
 }
 
 .settings__tabs {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 4px;
   padding: 4px;
   border-radius: var(--at-radius-pill);
@@ -616,11 +690,11 @@ function directionLabel(direction: string): string {
 }
 
 .settings__tabs button {
-  flex: 1;
-  padding: 7px 10px;
+  padding: 7px 4px;
   border-radius: var(--at-radius-pill);
   font-size: var(--at-text-caption);
   color: var(--at-color-muted);
+  white-space: nowrap;
 }
 
 .settings__tabs button.is-active {
@@ -841,6 +915,77 @@ function directionLabel(direction: string): string {
   align-items: center;
   justify-content: space-between;
   width: 100%;
+}
+
+.settings__switch {
+  position: relative;
+  width: 40px;
+  height: 22px;
+  border-radius: var(--at-radius-pill);
+  background: var(--at-color-hairline-strong);
+  transition: background 160ms ease-out;
+}
+
+.settings__switch span {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--at-bg-surface);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 18%);
+  transition: transform 160ms ease-out;
+}
+
+.settings__switch.is-on {
+  background: var(--at-color-primary);
+}
+
+.settings__switch.is-on span {
+  transform: translateX(18px);
+}
+
+.settings__switch:focus-visible {
+  outline: 2px solid var(--at-color-primary);
+  outline-offset: 2px;
+}
+
+.settings__recipients {
+  display: flex;
+  flex-direction: column;
+  gap: var(--at-space-2);
+  padding: var(--at-space-3);
+  border: 1px solid var(--at-color-hairline);
+  border-radius: var(--at-radius-md);
+}
+
+.settings__field-label {
+  font-size: var(--at-text-caption);
+  color: var(--at-color-muted);
+}
+
+.settings__recipient {
+  display: flex;
+  align-items: center;
+  gap: var(--at-space-2);
+  font-size: var(--at-text-body-sm);
+  color: var(--at-color-ink);
+  cursor: pointer;
+}
+
+.settings__recipient input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--at-color-primary);
+}
+
+.settings__warning {
+  padding: var(--at-space-2) var(--at-space-3);
+  border-radius: var(--at-radius-md);
+  background: var(--at-color-warning-soft);
+  color: var(--at-color-warning);
+  font-size: var(--at-text-caption);
 }
 
 @media (max-width: 640px) {

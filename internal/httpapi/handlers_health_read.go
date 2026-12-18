@@ -1137,3 +1137,33 @@ func (s *Server) handleHealthMemberRecords(w http.ResponseWriter, r *http.Reques
 		"nextCursor": nextCursor,
 	})
 }
+
+type healthReminderTargetDTO struct {
+	MemberID     int64  `json:"memberId"`
+	RecordDate   string `json:"recordDate"`
+	MemberName   string `json:"memberName"`
+	MemberActive bool   `json:"memberActive"`
+}
+
+func (s *Server) handleHealthReminderTarget(w http.ResponseWriter, r *http.Request) {
+	id, err := parseID(r, "id")
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	target, err := s.store.HealthReminderTargetByLogID(r.Context(), id)
+	if err != nil {
+		writeError(w, serverError(err))
+		return
+	}
+	if target == nil {
+		writeError(w, notFound("提醒不存在"))
+		return
+	}
+	writeJSON(w, http.StatusOK, healthReminderTargetDTO{
+		MemberID:     target.MemberID,
+		RecordDate:   target.RecordDate,
+		MemberName:   target.MemberName,
+		MemberActive: target.MemberActive,
+	})
+}

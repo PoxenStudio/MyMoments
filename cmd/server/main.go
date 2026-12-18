@@ -51,6 +51,14 @@ func run(cfg config.Config) error {
 	}
 	defer st.Close()
 	slog.Info("startup", "step", "db-ready")
+	reconcileCtx, cancelReconcile := context.WithTimeout(ctx, 5*time.Second)
+	reconcile, reconcileErr := st.ReconcileHealthReminders(reconcileCtx, 100)
+	cancelReconcile()
+	if reconcileErr != nil {
+		slog.Warn("health.reminder.reconcile_failed", "err", reconcileErr, "scanned", reconcile.Scanned)
+	} else if reconcile.Scanned > 0 {
+		slog.Info("health.reminder.reconciled", "scanned", reconcile.Scanned, "delivered", reconcile.Delivered, "skipped", reconcile.Skipped, "failed", reconcile.Failed)
+	}
 
 	slog.Info("startup", "step", "http-init")
 	api, err := httpapi.New(cfg, st)

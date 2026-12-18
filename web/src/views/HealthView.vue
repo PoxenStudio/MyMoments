@@ -37,6 +37,7 @@ const router = useRouter();
 
 const deleteTarget = ref<HealthRecordItem | null>(null);
 const deleting = ref(false);
+const focusDate = ref('');
 
 onMounted(async () => {
   await store.initialize();
@@ -48,7 +49,10 @@ onMounted(async () => {
     await store.loadDetail();
   }
   const dateParam = typeof route.query.date === 'string' ? route.query.date : '';
-  if (dateParam) await store.setRange('all');
+  if (dateParam) {
+    focusDate.value = dateParam;
+    await store.setRange('all');
+  }
   const checkinMember = Number(route.query.checkin);
   if (Number.isInteger(checkinMember) && checkinMember > 0) {
     checkin.openDialog({ memberId: checkinMember, date: dateParam || undefined });
@@ -269,7 +273,7 @@ function memberLevel(member: (typeof store.overview)[number]): { tone: 'neutral'
             @retry="store.loadRecords(true)"
           />
           <ul v-else-if="store.records.length" class="health__record-list">
-            <li v-for="record in store.records" :key="record.id" class="at-card health__record">
+            <li v-for="record in store.records" :key="record.id" class="at-card health__record" :class="{ 'is-focus': focusDate === record.recordDate }">
               <header class="health__record-head">
                 <strong>{{ formatDateCN(record.recordDate, { withYear: true }) }}</strong>
                 <span v-if="record.createdBy.id !== selected.id">由 {{ record.createdBy.displayName }} 代记</span>
@@ -544,6 +548,10 @@ function memberLevel(member: (typeof store.overview)[number]): { tone: 'neutral'
   display: flex;
   flex-direction: column;
   gap: var(--at-space-2);
+}
+
+.health__record.is-focus {
+  box-shadow: inset 0 0 0 1px var(--at-color-primary);
 }
 
 .health__record-head {

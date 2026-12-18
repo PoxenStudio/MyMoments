@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
@@ -269,11 +270,79 @@ func (s *Server) healthRecordWriteResult(ctx context.Context, cfg *health.Config
 			UsedHeightDate: assessment.UsedHeightDate,
 		})
 	}
+	s.dispatchHealthReminder(context.WithoutCancel(ctx), cfg, engine.Version(), actor, member, detail, assessments, loc)
 	return status, healthRecordWriteResponse{
 		Record:        s.healthRecordDTOFor(ctx, cfg, actor, member, detail, assessments),
 		Evaluations:   evaluations,
 		ConfigVersion: engine.Version(),
 	}, nil
+}
+
+func (s *Server) dispatchHealthReminder(ctx context.Context, cfg *health.Config, version string, actor, member *model.User, detail *store.HealthRecordDetail, assessments map[string]health.Assessment, loc *time.Location) {
+	config, err := s.store.GetHealthReminderConfig(ctx)
+	if err != nil {
+		slog.Warn("health.reminder.config_failed", "member_id", member.ID, "err", err)
+		return
+	}
+	if !config.Enabled {
+		return
+	}
+	inputs := make([]health.ReminderValueInput, 0, len(detail.Values))
+	for _, value := range detail.Values {
+		metric, ok := cfg.MetricByID(value.MetricID)
+		if !ok {
+			continue
+		}
+		inputs = append(inputs, health.ReminderValueInput{
+			MetricKey: metric.Key,
+			Value:     value.Value,
+			Secondary: value.Secondary,
+			Subtype:   value.Subtype,
+		})
+	}
+	items := health.ReminderAbnormalItems(cfg, inputs, assessments)
+	if len(items) == 0 {
+		return
+	}
+	recipients := make([]int64, 0, len(config.Recipients))
+	for _, recipient := range config.Recipients {
+		if recipient.Active && recipient.UserID != actor.ID {
+			recipients = append(recipients, recipient.UserID)
+		}
+	}
+	snapshot, err := health.FormatReminderSnapshot(items)
+	if err != nil {
+		slog.Warn("health.reminder.snapshot_failed", "member_id", member.ID, "err", err)
+		return
+	}
+	summary := health.FormatReminderSummary(member.DisplayName, detail.Record.RecordDate, items)
+	recordID := detail.Record.ID
+	logID, inserted, err := s.store.OccupyHealthReminderLog(ctx, store.HealthReminderLogInput{
+		MemberUserID:        member.ID,
+		RecordID:            &recordID,
+		RecordDate:          detail.Record.RecordDate,
+		OperatorUserID:      actor.ID,
+		ConfigVersion:       version,
+		AbnormalMetrics:     snapshot,
+		NotificationSummary: summary,
+		RecipientIDs:        recipients,
+	})
+	if err != nil {
+		slog.Warn("health.reminder.occupy_failed", "member_id", member.ID, "err", err)
+		return
+	}
+	if !inserted {
+		return
+	}
+	if len(recipients) == 0 {
+		slog.Info("health.reminder.skipped", "log_id", logID, "member_id", member.ID, "reason", "no_recipient")
+		return
+	}
+	if err := s.store.DeliverHealthReminder(ctx, logID); err != nil {
+		slog.Warn("health.reminder.delivery_failed", "log_id", logID, "member_id", member.ID, "err", err)
+		return
+	}
+	slog.Info("health.reminder.triggered", "log_id", logID, "member_id", member.ID, "items", len(items), "recipients", len(recipients))
 }
 
 func healthCanonicalValue(value, secondary string) string {

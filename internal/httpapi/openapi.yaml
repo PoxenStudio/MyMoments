@@ -1490,6 +1490,38 @@ paths:
       responses:
         '200': { description: '{ configVersion }' }
         '400': { description: 'validation.invalid_field：分组、顺序或展开数量不合法' }
+  /health/config/reminder:
+    put:
+      tags: [health]
+      summary: 保存超范围提醒开关与接收成员（仅管理员）
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled, recipientUserIds]
+              properties:
+                enabled: { type: boolean }
+                recipientUserIds: { type: array, items: { type: integer } }
+      responses:
+        '200': { description: '{ reminder: { enabled, recipientUserIds, recipients, pausedNoRecipients, updatedBy, updatedAt } }' }
+        '400': { description: 'validation.invalid_field：接收人不是有效家庭成员' }
+        '403': { description: 非管理员 }
+        '422': { description: 'health.reminder_recipients_required：开启时未选择接收人' }
+  /health/reminder-logs/{id}/target:
+    get:
+      tags: [health]
+      summary: 解析提醒通知点击目标
+      security:
+        - cookieAuth: []
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { description: '{ memberId, recordDate, memberName, memberActive }' }
+        '404': { description: 提醒日志不存在 }
   /health/config/custom-metrics:
     post:
       tags: [health]

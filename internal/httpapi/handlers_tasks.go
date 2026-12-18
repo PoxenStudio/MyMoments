@@ -933,6 +933,19 @@ func queryInt(v string) int64 {
 	return n
 }
 
+func queryIDList(v string) []int64 {
+	if strings.TrimSpace(v) == "" {
+		return nil
+	}
+	out := make([]int64, 0, 4)
+	for _, part := range strings.Split(v, ",") {
+		if n := queryInt(strings.TrimSpace(part)); n > 0 {
+			out = append(out, n)
+		}
+	}
+	return out
+}
+
 func daysBetween(from, to string) int {
 	a, err1 := time.Parse("2006-01-02", from)
 	b, err2 := time.Parse("2006-01-02", to)

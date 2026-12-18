@@ -153,6 +153,7 @@ export interface FinanceMeta {
   today: string;
   range: { year: number; month: number };
   categories: FinanceCategory[];
+  pinnedCategoryIds?: number[];
   tags: FinanceTag[];
   paymentMethods: { key: string; label: string }[];
   festivals: { festivalKey: string; name: string; enabled: boolean; amountCents: number }[];

@@ -241,3 +241,52 @@ G2 已进行满 3 轮（含首次评审），第 3 轮结论仍为「需修改�
 - 文档：`02-tech-design.md` 与 `docs/design/10-family-finance.md` §3.2 权限描述一致。
 
 G2 门禁通过，可进入下一阶段（测试专家编写 05-test-plan.md / 执行 06-test-report.md）。
+
+# 评审记录：PRD 差距补齐收尾复核（G-1~G-5）
+
+- task-id：20261218-finance-prd
+- 评审角色：架构师
+- 被审产物：`04-impl.md`「PRD 差距补齐（G2 收尾复核后）」、`02-tech-design.md`、工作区改动
+- 日期：2026-12-18
+- 范围：仅复核 G-1~G-5（对应 PRD §5.3、§7.4、§13.5、§14.6、§16.2）
+- 模型说明：技能建议 DeepSeek V4 PRO，当前会话为 DeepSeek V4.1 Flash；按用户指示继续评审，结论以产物与代码为准
+
+## G-1~G-5 核验结果
+
+| 编号 | PRD 依据 | 结论 | 核验证据 |
+| --- | --- | --- | --- |
+| G-1 | §14.6 日历筛选 | 未通过（转 R-18） | 前端筛选面板、chips、localStorage 记忆、清除全部、预算提示均已实现（`web/src/views/finance/FinanceCalendarTab.vue:100-360`）；但存在阻塞问题 R-18：月视图不渲染往来记录、日视图重复/串类别、筛选 chips 样式缺失 |
+| G-2 | §14.6 后端筛选 | 未通过（转 R-18） | `FinanceEntryFilter.CategoryIDs/MinAmountCents/MaxAmountCents`（`internal/store/finance_entries.go:598-606,710-744`）与日历参数解析已实现，`TestFinanceCalendarFiltersAndPinnedCategories` 通过；但 `handleFinanceCalendar`/`handleFinanceCalendarDay` 的主查询与 `exchanges` 查询对多类别 `domain` 处理错误（R-18） |
+| G-3 | §16.2 CSV 导出 | 已关闭 | `FinanceLedgerTab.vue` 导出改为 `AppDialog`，提供「包含内部转账」勾选并传 `excludeTransfer=1`；后端既有 `ExcludeTransfer` 过滤（`handlers_finance_more.go`）生效；建议补一条 `excludeTransfer=1` 用例（S-11） |
+| G-4 | §5.3 / §7.4 快速记账与常用归类 | 未通过（转 R-19） | 已实现：`/finance/meta` 返回 `pinnedCategoryIds`、表单常用归类快捷区（前 6 + 更多）、保存后「再记一笔」入口、上次账本/支付方式按成员记于 `localStorage`。但 PRD §5.3/§7.4 的「最近使用过的 5 个归类自动置顶」「成员自定义最多 8 个常用归类及顺序的 UI」「首页记账卡片快捷按钮」未实现；且 `PinnedCategoryIDs` 在偏好存在但全部未置顶时错误回退默认 6 个，并会返回已停用归类（R-19） |
+| G-5 | §13.5 图表与可访问性 | 已关闭 | `FinanceStatsTab.vue:125-217` 拆分与趋势改轻量 SVG，数据点 `tabindex=0` + `role="img"` + 中文 aria-label，图表/表格切换并输出具体数字，图例以「支出（-）/收入（+）」文字与颜色双编码；无新依赖。小字号 SVG 文本列为 S-12 |
+
+## 结论
+
+需修改
+
+## 阻塞项
+
+| 编号 | 严重度 | 类别 | 问题 | 依据（文件:行） | 修改要求 |
+| --- | --- | --- | --- | --- | --- |
+| R-18 | P1 | 逻辑错误 / 功能遗漏（日历筛选与往来展示） | G-1/G-2 的往来筛选存在三处缺陷：① 后端日历月/日主查询直接使用多类别 `domain`（如 `loan`、`family,loan`、`all`），借还/人情记录会进入 `entries` 日明细；随后 `includeExchanges=1` 又固定遍历 `loan` 与 `favor` 两个域查询 `exchanges`（与所选类别无关），导致日视图把借还/人情同时放进 `entries` 与 `exchanges` 重复展示，且只勾「借还」时仍出现人情往来、只勾「人情往来」时仍出现借还。② 月视图模板只使用 `calData.days` 的收支金额，完全未渲染 `calData.exchanges`，勾选借还/人情后月格子无任何往来标记与虚线金额；此时 `calEmptyAfterFilter` 因 `exchanges` 非空又不显示空态，用户看到空白日历无提示。③ `toggleDomain` 仅在切换非家庭类别时清空 `categoryIds`，从「家庭+借还」取消家庭后，家庭归类筛选仍残留并作用于借还/人情导致结果为空。 | `internal/httpapi/handlers_finance_calendar.go:131-132,146-166,218-229,240-264,279-290`；`web/src/views/finance/FinanceCalendarTab.vue:148-166,191-207,381-404`（月格子）与 `:416`（仅日视图使用 exchanges）；PRD §14.6（`docs/prd/PRD-家庭记账.md:1300-1320`） | 1）后端主查询（月 `days` 汇总与日 `entries`）固定按家庭类别取数：`f.Domain` 进入 `ListFinanceEntriesAll` 前归一化为 `family`（或显式排除 `loan/favor`），往来仅在 `exchanges` 中返回；2）`includeExchanges=1` 时按请求 `domain` 中选中的 `loan`/`favor` 子集逐个查询，不再固定查两域；3）前端月格子渲染所选往来域的标记与虚线金额（如空心圆点/虚线风格，与日常收支区分），并在月视图下据此判断空态；4）`toggleDomain` 在 `domains` 不再包含 `family` 时清空 `categoryIds` 与 `catPick`；5）补充用例：`domain=loan` 的日/月接口 `exchanges` 只含借还、`entries` 不含借还/人情；`domain=family,loan` 时家庭记录在 `entries`、借还只在 `exchanges` 且不重复；`categoryIds` 多选与 `minAmountCents/maxAmountCents` 在日接口同效。 |
+| R-19 | P1 | 功能遗漏 / 数据边界（常用归类 G-4） | G-4 声称依据 PRD §5.3/§7.4 补齐，但仍缺三项：① 无任何入口调用 `saveCategoryPrefs`（仅 `web/src/api/finance.ts:394` 有 API 定义），成员无法自定义最多 8 个常用归类及顺序；② `FinanceCard.vue` 无常用归类快捷按钮（PRD §7.4 要求显示在首页记账卡片）；③ 无「最近使用过的 5 个归类自动置顶」（PRD §5.3，快捷面板仅使用 `meta.pinnedCategoryIds`）。另 `PinnedCategoryIDs` 仅以 `pinned=1` 行数判断“是否已配置”，当用户偏好全部未置顶时错误回退默认 6 个，与 `ListFinanceCategories` 的 `hasPrefs` 语义不一致；且偏好查询未过滤 `is_disabled=0`，会把停用归类返回给快捷区。 | `web/src/api/finance.ts:394`（全仓无调用）；`web/src/components/business/FinanceEntryDialog.vue:374-385,449-472`；`web/src/cards/FinanceCard.vue:30-80`；`internal/store/finance_categories.go:102-135,415-466`；PRD §5.3（`docs/prd/PRD-家庭记账.md:317-326`）、§7.4（`:520-526`） | 1）提供常用归类配置入口（建议设置页「记账」分区或归类管理弹窗）：勾选 ≤8 个、上下移动排序，保存调用 `PUT /finance/category-prefs`；2）快捷面板整合「最近使用 5 个归类自动置顶」（按成员在本地或后端记录最近使用归类 ID，去重取近 5），再展示常用归类前 6 + 更多；3）首页记账卡片展示常用归类快捷按钮（点击跳转 `/finance?new=1&categoryId=...` 或打开记一笔并预填归类）；4）`PinnedCategoryIDs` 与 `categoryPrefs` 共用 `hasPrefs` 判定（有任一偏好行但不 pinned 时返回空，不回退默认），并在偏好查询加 `c.is_disabled = 0`；5）补充后端用例：全量 `pinned=false` 时 `pinnedCategoryIds` 为空、停用归类不返回；前端功能走查记录。 |
+
+## 非阻塞建议
+
+| 编号 | 建议 | 依据 |
+| --- | --- | --- |
+| S-11 | 为导出 `excludeTransfer=1` 增加后端用例（内部转账被排除、默认包含），并验证前端导出弹窗勾选联动。 | `internal/httpapi/handlers_finance_more.go`（export handler `ExcludeTransfer`）；`web/src/views/finance/FinanceLedgerTab.vue:63-77,126-176` |
+| S-12 | 新增筛选面板的类别切换按钮复用了 `.fin-form__chips/.fin-form__chip`，但该样式定义在 `FinanceEntryDialog.vue` 的 `scoped` 样式中，日历页实际未生效（按钮呈原生样式）；建议把公共 chip 样式移到 `finance.css`。与 R-18 一并修复。 | `web/src/views/finance/FinanceCalendarTab.vue:292-306`；`web/src/components/business/FinanceEntryDialog.vue:644-646` |
+| S-13 | 统计 SVG 文本 `10px/11px` 低于正文最小字号；组件级/E2E 测试与真实浏览器渲染态 impeccable 扫描仍未做。 | `web/src/views/finance/finance.css:80-84`；`04-impl.md` 未完成章节 |
+| S-14 | `FinanceView.onEntrySaved` 未切换回「明细」页签且未实现新增行高亮 1 秒，从日历「在这天记一笔」保存后仍停留在日历，`04-impl.md` G-4 所称「保存后回到列表」仅在明细页成立；建议保存后 `tab='ledger'` 并高亮新行或在 04 如实标注。 | `web/src/views/FinanceView.vue:95-99,111-115,293`；PRD §5.3（`docs/prd/PRD-家庭记账.md:324`）；`04-impl.md` G-4 |
+
+## 复核验证
+
+- 后端：`gofmt -l internal` 无输出；`go test -count=1 ./internal/httpapi ./internal/store ./internal/finance` 全部通过（httpapi 13.005s、store 0.818s、finance 0.343s）；`go build ./...` 仍因工作区未跟踪的 `internal/health/config.go`（健康模块在建，非本次范围）失败，财务相关包单独构建通过。
+- 前端：`npm run typecheck` 通过；`npm run lint`（`--max-warnings 0`）通过；`npm run build` 成功。
+- UI 检查：开发侧仅执行 `impeccable detect` 正则匹配（6 文件无发现），元素级渲染规则未执行；G-1/G-4 修复后需补一次源码走查确认样式与可访问性。
+
+## 下一步
+
+退回开发修复 R-18、R-19（可顺手带上 S-11、S-12、S-14），修复后对 R-18/R-19 做专项复核；S-12/R-18 涉及新增 UI，按规则修复后仍需 impeccable 走查记录。复核通过后再进入测试专家阶段。

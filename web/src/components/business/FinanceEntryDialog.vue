@@ -25,9 +25,15 @@ const props = defineProps<{
   goals?: SavingsGoal[];
   presetDomain?: 'family' | 'loan' | 'favor';
   presetObject?: { type: 'user' | 'contact'; id: number; name: string };
+  presetBookType?: 'personal' | 'family';
+  presetPaymentMethod?: string;
 }>();
 
-const emit = defineEmits<{ 'update:modelValue': [value: boolean]; saved: [entry: FinanceEntry] }>();
+const emit = defineEmits<{
+  'update:modelValue': [value: boolean];
+  saved: [entry: FinanceEntry];
+  repeat: [preset: { bookType: 'personal' | 'family'; paymentMethod: string; date: string }];
+}>();
 
 const auth = useAuthStore();
 const toast = useToastStore();
@@ -125,13 +131,16 @@ function resetFromEntry(): void {
   }
   domain.value = props.presetDomain ?? 'family';
   direction.value = props.presetDomain === 'loan' ? 'borrow' : props.presetDomain === 'favor' ? 'favor_in' : 'expense';
-  bookType.value = props.presetDomain && props.presetDomain !== 'family' ? 'family' : 'personal';
+  const lastBook = readLocal(lastBookKey());
+  bookType.value = props.presetDomain && props.presetDomain !== 'family'
+    ? 'family'
+    : (props.presetBookType ?? (lastBook === 'family' ? 'family' : 'personal'));
   stance.value = 'receivable';
   amountText.value = '';
   categoryId.value = null;
   entryDate.value = props.presetDate || props.meta?.today || '';
   entryTime.value = '';
-  paymentMethod.value = '';
+  paymentMethod.value = props.presetPaymentMethod ?? readLocal(lastPaymentKey());
   beneficiaryUserId.value = auth.user?.id ?? '';
   merchant.value = '';
   note.value = '';
@@ -318,6 +327,10 @@ async function submit(): Promise<void> {
   saving.value = true;
   try {
     const res = await financeApi.createEntry(payload, idemKey.value);
+    const book = payload.bookType === 'family' ? 'family' : 'personal';
+    writeLocal(lastBookKey(), book);
+    writeLocal(lastPaymentKey(), payload.paymentMethod ?? '');
+    emit('repeat', { bookType: book, paymentMethod: payload.paymentMethod ?? '', date: entryDate.value });
     if (res.todoFailures.length > 0) {
       toast.push('账目已保存，部分家人待办创建失败，可在详情中重试', 'neutral');
     } else {
@@ -344,6 +357,56 @@ function applyError(err: unknown): void {
 }
 
 const allCategories = computed<FinanceCategory[]>(() => categoryTree.value);
+
+const flatCategories = computed<FinanceCategory[]>(() => {
+  const out: FinanceCategory[] = [];
+  for (const c of props.meta?.categories ?? []) {
+    out.push(c);
+    for (const child of c.children ?? []) out.push(child);
+  }
+  return out;
+});
+
+const quickWant = computed(() => {
+  if (domain.value === 'family') return direction.value;
+  if (domain.value === 'favor') return direction.value === 'favor_in' ? 'favor_in' : 'favor_out';
+  return '';
+});
+
+const pinnedCategories = computed<FinanceCategory[]>(() => {
+  const pool = flatCategories.value.filter((c) => (quickWant.value ? c.appliesTo === quickWant.value : true));
+  const byId = new Map(pool.map((c) => [c.id, c]));
+  const ids = props.meta?.pinnedCategoryIds ?? [];
+  if (ids.length) return ids.map((id) => byId.get(id)).filter((c): c is FinanceCategory => Boolean(c));
+  return pool.filter((c) => c.pinned);
+});
+
+const showAllPinned = ref(false);
+const quickCategories = computed(() => (showAllPinned.value ? pinnedCategories.value : pinnedCategories.value.slice(0, 6)));
+
+function lastBookKey(): string {
+  return `finance.lastBookType.${auth.user?.id ?? 0}`;
+}
+
+function lastPaymentKey(): string {
+  return `finance.lastPaymentMethod.${auth.user?.id ?? 0}`;
+}
+
+function readLocal(key: string): string {
+  try {
+    return localStorage.getItem(key) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+function writeLocal(key: string, value: string): void {
+  try {
+    if (value) localStorage.setItem(key, value);
+  } catch {
+    // 本地存储不可用时忽略，仅影响下次默认值
+  }
+}
 </script>
 
 <template>
@@ -383,6 +446,32 @@ const allCategories = computed<FinanceCategory[]>(() => categoryTree.value);
         <input v-model="amountText" inputmode="decimal" placeholder="0.00" required />
         <small v-if="fieldErrors.amountCents" class="fin-form__err">{{ fieldErrors.amountCents }}</small>
       </label>
+
+      <div v-if="!isEdit && !isLoan && pinnedCategories.length" class="fin-form__quick">
+        <span class="fin-form__label">常用归类</span>
+        <div class="fin-form__chips">
+          <button
+            v-for="c in quickCategories"
+            :key="c.id"
+            type="button"
+            class="fin-form__chip"
+            :class="{ 'is-active': categoryId === c.id }"
+            :aria-pressed="categoryId === c.id"
+            @click="categoryId = c.id"
+          >
+            {{ c.name }}
+          </button>
+          <button
+            v-if="pinnedCategories.length > 6"
+            type="button"
+            class="fin-form__chip"
+            :aria-expanded="showAllPinned"
+            @click="showAllPinned = !showAllPinned"
+          >
+            {{ showAllPinned ? '收起' : '更多' }}
+          </button>
+        </div>
+      </div>
 
       <label v-if="!isLoan" class="fin-form__field">
         <span>{{ isFavor ? '人情事由归类' : '归类' }}</span>
@@ -544,6 +633,7 @@ const allCategories = computed<FinanceCategory[]>(() => categoryTree.value);
 .fin-form__field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--at-color-muted); }
 .fin-form__field input, .fin-form__field select, .fin-form__field textarea { padding: 8px 10px; border-radius: 8px; border: 1px solid var(--at-color-hairline); background: var(--at-bg-surface); color: var(--at-color-ink); font-size: 14px; }
 .fin-form__label { font-size: 13px; color: var(--at-color-muted); display: block; margin-bottom: 4px; }
+.fin-form__quick { display: flex; flex-direction: column; gap: 4px; }
 .fin-form__object, .fin-form__block { display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 10px; background: var(--at-bg-canvas-soft); }
 .fin-form__search { display: flex; gap: 6px; }
 .fin-form__search input { flex: 1; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--at-color-hairline); background: var(--at-bg-surface); color: inherit; }

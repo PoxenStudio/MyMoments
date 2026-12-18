@@ -30,20 +30,23 @@ func calendarBaseFilter(u *model.User, q map[string][]string, from, to string) s
 		domain = "family"
 	}
 	return store.FinanceEntryFilter{
-		ViewerID:      u.ID,
-		IsAdmin:       isAdminUser(u),
-		Book:          get("book"),
-		Domain:        domain,
-		Direction:     get("direction"),
-		CategoryID:    queryInt(get("categoryId")),
-		MemberID:      queryInt(get("memberId")),
-		MemberBy:      get("memberBy"),
-		Tag:           get("tag"),
-		Festival:      get("festival"),
-		PaymentMethod: get("paymentMethod"),
-		Keyword:       get("keyword"),
-		From:          from,
-		To:            to,
+		ViewerID:       u.ID,
+		IsAdmin:        isAdminUser(u),
+		Book:           get("book"),
+		Domain:         domain,
+		Direction:      get("direction"),
+		CategoryID:     queryInt(get("categoryId")),
+		CategoryIDs:    queryIDList(get("categoryIds")),
+		MemberID:       queryInt(get("memberId")),
+		MemberBy:       get("memberBy"),
+		Tag:            get("tag"),
+		Festival:       get("festival"),
+		PaymentMethod:  get("paymentMethod"),
+		Keyword:        get("keyword"),
+		MinAmountCents: queryInt(get("minAmountCents")),
+		MaxAmountCents: queryInt(get("maxAmountCents")),
+		From:           from,
+		To:             to,
 	}
 }
 

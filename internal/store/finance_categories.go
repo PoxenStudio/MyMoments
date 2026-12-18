@@ -99,6 +99,62 @@ func (s *Store) ListFinanceCategories(ctx context.Context, userID int64) ([]mode
 	return top, nil
 }
 
+// PinnedCategoryIDs 按个人偏好顺序返回常用归类 ID（未设置偏好时用默认集合）。
+func (s *Store) PinnedCategoryIDs(ctx context.Context, userID int64) ([]int64, error) {
+	rows, err := s.DB.QueryContext(ctx, `SELECT p.category_id FROM finance_category_prefs p
+		JOIN finance_categories c ON c.id = p.category_id
+		WHERE p.user_id = ? AND p.pinned = 1 AND c.deleted_at IS NULL ORDER BY p.sort_order, p.category_id`, userID)
+	if err != nil {
+		return nil, err
+	}
+	ids := make([]int64, 0, 8)
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if len(ids) > 0 {
+		return ids, nil
+	}
+	keys := make([]any, 0, len(finance.DefaultPinnedKeys))
+	for _, k := range finance.DefaultPinnedKeys {
+		keys = append(keys, k)
+	}
+	rows, err = s.DB.QueryContext(ctx, `SELECT id, COALESCE(builtin_key, '') FROM finance_categories
+		WHERE deleted_at IS NULL AND is_disabled = 0 AND builtin_key IN (`+
+		strings.TrimSuffix(strings.Repeat("?,", len(keys)), ",")+`)`, keys...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	byKey := map[string]int64{}
+	for rows.Next() {
+		var id int64
+		var key string
+		if err := rows.Scan(&id, &key); err != nil {
+			return nil, err
+		}
+		byKey[key] = id
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	ordered := make([]int64, 0, len(finance.DefaultPinnedKeys))
+	for _, k := range finance.DefaultPinnedKeys {
+		if id, ok := byKey[k]; ok {
+			ordered = append(ordered, id)
+		}
+	}
+	return ordered, nil
+}
+
 func (s *Store) categoryPrefs(ctx context.Context, userID int64) (map[int64]bool, map[string]bool, bool, error) {
 	rows, err := s.DB.QueryContext(ctx, `SELECT p.category_id, COALESCE(c.builtin_key, ''), p.pinned
 		FROM finance_category_prefs p JOIN finance_categories c ON c.id = p.category_id

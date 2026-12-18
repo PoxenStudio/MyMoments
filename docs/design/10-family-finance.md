@@ -130,7 +130,7 @@ flowchart LR
 
 | 方法与路径 | 用途 | 权限/说明 |
 |---|---|---|
-| `GET /api/v1/finance/meta?month=YYYY-MM` | 记账元数据：启用归类、支付方式、币种、当前家庭可用节日/月份、权限与默认偏好 | 登录可见；分类按权限返回（普通成员可见只读树） |
+| `GET /api/v1/finance/meta?month=YYYY-MM` | 记账元数据：启用归类、支付方式、币种、当前家庭可用节日/月份、权限与默认偏好；含 `pinnedCategoryIds`（按个人偏好顺序的常用归类 ID，首次默认餐饮/买菜/交通/日用/红包/其他） | 登录可见；分类按权限返回（普通成员可见只读树） |
 | `GET /api/v1/finance/entries` | 明细流/搜索式筛选：`book=all|mine|family&domain=&direction=&categoryId=&memberId=&tag=&festival=&from=&to=&keyword=&cursor=&limit=` | 服务端按 `canReadEntry` 过滤；`mine` 仅本人+管理员；`finance_view_household` 可看家庭账本明细但不能看他人个人明细（聚合另见 `/stats`） |
 | `POST /api/v1/finance/entries` | 新建账目（家庭/借还/人情往来三类统一入口）；可携带 `savingsAllocations`、`needFamilyTodo`、`todoMembers`、`festivalKey` | 登录成员可建自己的账目；借还/人情自动落家庭账本；返回账目与 `todoFailures` |
 | `GET /api/v1/finance/entries/{id}` | 账目详情（含标签、勾清摘要、待办处理清单、附件元数据、存钱关联摘要） | `canReadEntry` |
@@ -160,7 +160,7 @@ flowchart LR
 | `GET/PATCH/DELETE /api/v1/finance/savings-goals/{id}` | 目标详情/编辑/删除 | 本人或管理员；编辑周期等字段需保持期次一致；删除按 §5 |
 | `GET /api/v1/finance/savings-goals/{id}/periods?year=` | 年度期次与达成记录 | 按目标可见性裁剪；他人只返回汇总与状态 |
 | `POST /api/v1/finance/savings-goals/{id}/manual-mark` | 手动标记本期已达成/未达成/清除标记 | 归属人、管理员；记录操作者与时间 |
-| `GET /api/v1/finance/calendar?month=YYYY-MM` | 日历月视图：每日收支汇总、预算行、个人存钱周期标记、筛选参数 | 登录；预算行不随筛选改变；往来记录默认不显示，勾选后返回 |
+| `GET /api/v1/finance/calendar?month=YYYY-MM` | 日历月视图：每日收支汇总、预算行、个人存钱周期标记、筛选参数（`domain` 支持逗号多值、`direction`、`categoryIds` 多值、`memberId`+`memberBy`、`book`、`minAmountCents`/`maxAmountCents`、`keyword`、`includeExchanges`） | 登录；预算行不随筛选改变；往来记录默认不显示，勾选后返回 |
 | `GET /api/v1/finance/calendar/day?date=YYYY-MM-DD` | 某日账目明细（应用同一筛选） | 登录；账目按可见性返回 |
 | `GET /api/v1/finance/stats` | 统计工具：卡片、按维度下钻、Top 10、成员贡献、标签视角、环比/同比、CSV 入口标记 | `scope=personal|household`；家庭汇总需 `canViewHouseholdFinance`；`memberId` 明细分只对管理员开放 |
 | `GET /api/v1/finance/entries/export.csv` | 导出当前筛选账目 CSV（仅家庭类别；可取消内部转账；默认不含借还/人情） | 按权限过滤；导出写审计；流式 UTF-8 BOM + CRLF |

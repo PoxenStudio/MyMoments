@@ -596,11 +596,14 @@ type FinanceEntryFilter struct {
 	Domain          string
 	Direction       string
 	CategoryID      int64
+	CategoryIDs     []int64
 	MemberID        int64
 	MemberBy        string
 	Tag             string
 	PaymentMethod   string
 	AmountCents     int64
+	MinAmountCents  int64
+	MaxAmountCents  int64
 	ObjectType      string
 	ObjectID        int64
 	Festival        string
@@ -677,8 +680,21 @@ func entryWhere(f FinanceEntryFilter) (string, []any) {
 		}
 	}
 	if f.Domain != "" && f.Domain != "all" {
-		where = append(where, "e.domain = ?")
-		args = append(args, f.Domain)
+		domains := make([]string, 0, 3)
+		for _, d := range strings.Split(f.Domain, ",") {
+			if d = strings.TrimSpace(d); d != "" {
+				domains = append(domains, d)
+			}
+		}
+		if len(domains) == 1 {
+			where = append(where, "e.domain = ?")
+			args = append(args, domains[0])
+		} else if len(domains) > 1 {
+			where = append(where, "e.domain IN ("+strings.TrimSuffix(strings.Repeat("?,", len(domains)), ",")+")")
+			for _, d := range domains {
+				args = append(args, d)
+			}
+		}
 	}
 	if f.Direction != "" {
 		where = append(where, "e.direction = ?")
@@ -691,7 +707,16 @@ func entryWhere(f FinanceEntryFilter) (string, []any) {
 	if f.ExcludeTransfer {
 		where = append(where, "e.direction <> 'transfer'")
 	}
-	if f.CategoryID > 0 {
+	if len(f.CategoryIDs) > 0 {
+		ph := strings.TrimSuffix(strings.Repeat("?,", len(f.CategoryIDs)), ",")
+		where = append(where, "(e.category_id IN ("+ph+") OR e.category_id IN (SELECT id FROM finance_categories WHERE parent_id IN ("+ph+")))")
+		for _, id := range f.CategoryIDs {
+			args = append(args, id)
+		}
+		for _, id := range f.CategoryIDs {
+			args = append(args, id)
+		}
+	} else if f.CategoryID > 0 {
 		where = append(where, "(e.category_id = ? OR e.category_id IN (SELECT id FROM finance_categories WHERE parent_id = ?))")
 		args = append(args, f.CategoryID, f.CategoryID)
 	}
@@ -718,6 +743,14 @@ func entryWhere(f FinanceEntryFilter) (string, []any) {
 	if f.AmountCents > 0 {
 		where = append(where, "e.amount_cents = ?")
 		args = append(args, f.AmountCents)
+	}
+	if f.MinAmountCents > 0 {
+		where = append(where, "e.amount_cents >= ?")
+		args = append(args, f.MinAmountCents)
+	}
+	if f.MaxAmountCents > 0 {
+		where = append(where, "e.amount_cents <= ?")
+		args = append(args, f.MaxAmountCents)
 	}
 	if f.ObjectType != "" && f.ObjectID > 0 {
 		where = append(where, "e.object_type = ? AND e.object_id = ?")

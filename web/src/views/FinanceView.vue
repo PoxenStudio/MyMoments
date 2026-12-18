@@ -61,6 +61,9 @@ const editingEntry = ref<FinanceEntry | null>(null);
 const presetDate = ref('');
 const presetDomain = ref<'family' | 'loan' | 'favor' | undefined>();
 const presetObject = ref<{ type: 'user' | 'contact'; id: number; name: string } | undefined>();
+const presetBookType = ref<'personal' | 'family' | undefined>();
+const presetPaymentMethod = ref<string | undefined>();
+const lastCreate = ref<{ bookType: 'personal' | 'family'; paymentMethod: string; date: string } | null>(null);
 
 async function loadMeta(): Promise<void> {
   try {
@@ -84,6 +87,19 @@ function openCreate(date?: string): void {
   presetDate.value = date ?? meta.value?.today ?? '';
   presetDomain.value = undefined;
   presetObject.value = undefined;
+  presetBookType.value = undefined;
+  presetPaymentMethod.value = undefined;
+  entryDialogOpen.value = true;
+}
+
+function repeatCreate(): void {
+  if (!lastCreate.value) return;
+  editingEntry.value = null;
+  presetDate.value = lastCreate.value.date;
+  presetDomain.value = undefined;
+  presetObject.value = undefined;
+  presetBookType.value = lastCreate.value.bookType;
+  presetPaymentMethod.value = lastCreate.value.paymentMethod;
   entryDialogOpen.value = true;
 }
 
@@ -274,6 +290,11 @@ onMounted(async () => {
 
     <AppTabs v-model="tab" :tabs="tabs" aria-label="记账功能" />
 
+    <div v-if="lastCreate && tab === 'ledger'" class="fin-repeat">
+      <span>已记一笔，可以继续记</span>
+      <AppButton size="sm" variant="outline" type="button" @click="repeatCreate">再记一笔</AppButton>
+    </div>
+
     <FinanceLedgerTab
       v-if="tab === 'ledger'"
       :meta="meta"
@@ -391,7 +412,10 @@ onMounted(async () => {
       :goals="goals"
       :preset-domain="presetDomain"
       :preset-object="presetObject"
+      :preset-book-type="presetBookType"
+      :preset-payment-method="presetPaymentMethod"
       @saved="onEntrySaved"
+      @repeat="lastCreate = $event"
     />
   </section>
 </template>

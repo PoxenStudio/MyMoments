@@ -84,6 +84,11 @@ func (s *Server) handleFinanceMeta(w http.ResponseWriter, r *http.Request) {
 		writeError(w, serverError(err))
 		return
 	}
+	pinnedIDs, err := s.store.PinnedCategoryIDs(ctx, u.ID)
+	if err != nil {
+		writeError(w, serverError(err))
+		return
+	}
 	tags, err := s.store.ListFinanceTags(ctx, u.ID, isAdminUser(u))
 	if err != nil {
 		writeError(w, serverError(err))
@@ -108,6 +113,7 @@ func (s *Server) handleFinanceMeta(w http.ResponseWriter, r *http.Request) {
 		"today":               today,
 		"range":               map[string]int{"year": year, "month": month},
 		"categories":          cats,
+		"pinnedCategoryIds":   pinnedIDs,
 		"tags":                tags,
 		"paymentMethods":      payments,
 		"festivals":           bm.Festivals,

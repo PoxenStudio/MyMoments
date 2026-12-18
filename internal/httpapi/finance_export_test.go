@@ -53,6 +53,46 @@ func firstExpenseCategory(t *testing.T, base string, admin *http.Client) int64 {
 	return 0
 }
 
+func TestFinanceCalendarFiltersAndPinnedCategories(t *testing.T) {
+	base, admin, _ := setupHousehold(t)
+	date := todayString()
+	month := date[:7]
+	status, meta := call(t, admin, http.MethodGet, base+"/finance/meta", nil)
+	if status != http.StatusOK {
+		t.Fatalf("meta: %d %v", status, meta)
+	}
+	pinned, ok := meta["pinnedCategoryIds"].([]any)
+	if !ok || len(pinned) != 6 {
+		t.Fatalf("expected 6 default pinned categories, got %v", meta["pinnedCategoryIds"])
+	}
+	catID := firstExpenseCategory(t, base, admin)
+	for _, amount := range []int64{80000, 120000} {
+		st, body := call(t, admin, http.MethodPost, base+"/finance/entries", map[string]any{
+			"bookType": "family", "domain": "family", "direction": "expense", "categoryId": catID,
+			"amountCents": amount, "entryDate": date,
+		})
+		if st != http.StatusCreated {
+			t.Fatalf("create entry %d: %d %v", amount, st, body)
+		}
+	}
+	st, cal := call(t, admin, http.MethodGet, base+"/finance/calendar?month="+month+"&domain=family&minAmountCents=100000", nil)
+	if st != http.StatusOK {
+		t.Fatalf("calendar filter: %d %v", st, cal)
+	}
+	summary := cal["summary"].(map[string]any)
+	if summary["expenseCents"].(float64) != 120000 {
+		t.Fatalf("expected only 1200.00 after min amount filter, got %v", summary["expenseCents"])
+	}
+	st, cal = call(t, admin, http.MethodGet, base+"/finance/calendar?month="+month+"&domain=family&maxAmountCents=100000", nil)
+	if st != http.StatusOK {
+		t.Fatalf("calendar max filter: %d %v", st, cal)
+	}
+	summary = cal["summary"].(map[string]any)
+	if summary["expenseCents"].(float64) != 80000 {
+		t.Fatalf("expected only 800.00 after max amount filter, got %v", summary["expenseCents"])
+	}
+}
+
 func TestFinanceEntriesExportCSVColumnsAndInjection(t *testing.T) {
 	base, admin, _ := setupHousehold(t)
 	catID := firstExpenseCategory(t, base, admin)

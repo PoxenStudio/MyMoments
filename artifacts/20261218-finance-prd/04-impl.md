@@ -178,12 +178,30 @@ cd web && npm run typecheck && npx eslint src && npm run build
 ## 与方案的偏差与说明
 1. `DELETE /finance/savings-goals/{id}` 采用软归档（`status=ended` 保留期次与存入），与 PRD“历史可查”一致；与设计里“提示先解除/归档”流程相比不要求用户先清空存入。
 2. 幂等复用 `idempotency_keys` 表并新增 `request_hash`：同 Key 同请求体重放首次响应，同 Key 不同请求体返回 409 `finance_idempotency_conflict`（migration 0005）。
-3. “最近使用账本/支付方式/归类偏好”中，归类偏好走后端 `finance_category_prefs`；最近账本/支付方式暂未落库，由前端默认值/本地状态处理。
+3. “最近使用账本/支付方式”改由前端按成员维度记忆在 `localStorage`（`finance.lastBookType.{userId}`、`finance.lastPaymentMethod.{userId}`），打开记一笔时作为默认值；常用归类走后端 `finance_category_prefs` 并由 `/finance/meta` 返回 `pinnedCategoryIds`。
 4. 预算设置扩展了 `favorInStats` 字段（“人情往来计入收支”开关），对应表列 `favor_in_stats`。
 5. 无权限读取他人个人账目统一返回 404（不泄露存在性），删除/编辑同样以 404/403 拒绝；管理员查看会传 `viewingOtherPersonal=true`。
 6. 搜索/通知面板仅做跳转，不深度定位到具体档案/成员财务页签。
 7. 前端未单建 02/design §2.2 原列的 `services/finance.ts` 与 `stores/finance.ts`：接口集中在 `web/src/api/finance.ts`，会话级共享状态由 `FinanceView` 父组件持有并经 props/emits 下发给 8 个页签组件；02/design §2.2 文件清单已同步标注偏差（S-5）。
 8. 单边勾清与待办手动整体结清按 G1 A2 口径共用 `finance_entries.manual_settled_at/by`（R-15 方案 A）：`SetManualSettle` 在事务内限定仅未勾清的借/入目标或含待办链接的账目可结清，统一权限谓词与审计动作命名，详见 02/design §3.2 与 §4.2。
+
+## PRD 差距补齐（G2 收尾复核后）
+
+依据 PRD §5.3、§7.4、§13.5、§14.6、§16.2 补齐实现差距。
+
+| 编号 | PRD 条目 | 差距 | 补齐内容 | 代码位置 |
+|---|---|---|---|---|
+| G-1 | §14.6 日历筛选 | 仅有「显示往来」开关，缺可叠加筛选器 | 日历页新增筛选面板与 chips：记账类别多选（家庭/借还/人情）、资金方向随类别联动、归类多选（下拉添加 + chip 移除）、成员 + 记账人/受益口径、账本、金额区间、关键字；条件按设备存 `localStorage`；「筛选中」标记；「清除全部筛选」；筛选为空显示「没有符合筛选条件的账目」；预算行标注「预算按全部家庭支出计算，不受筛选影响」；筛选参数同样作用于日视图与「在这天记一笔」预填 | `web/src/views/finance/FinanceCalendarTab.vue`；`web/src/views/finance/finance.css` |
+| G-2 | §14.6 日历筛选（后端） | 后端仅支持单 `domain`、单 `categoryId`，无金额区间 | `FinanceEntryFilter` 增加 `CategoryIDs`、`MinAmountCents`、`MaxAmountCents`，`entryWhere` 支持 `domain` 逗号多值与归类多值、金额区间；日历接口解析 `categoryIds`/`minAmountCents`/`maxAmountCents` | `internal/store/finance_entries.go`；`internal/httpapi/handlers_finance_calendar.go`；`internal/httpapi/handlers_tasks.go`（`queryIDList`） |
+| G-3 | §16.2 CSV 导出 | 后端已支持 `excludeTransfer`，前端无处勾选 | 明细页导出改为导出弹窗，提供「包含内部转账（在资金方向列标注）」勾选，取消时传 `excludeTransfer=1` | `web/src/views/finance/FinanceLedgerTab.vue` |
+| G-4 | §5.3 快速记账、§7.4 常用归类 | 无常用归类快捷区、无「再记一笔」、未记住上次账本/支付方式 | `/finance/meta` 新增 `pinnedCategoryIds`（按 `finance_category_prefs.sort_order`，无偏好时按默认 6 个内置 key 顺序）；记一笔表单新增常用归类快捷区（按当前方向过滤，前 6 个 + 「更多」）；保存后回到列表并出现「再记一笔」入口（保留账本/支付方式/日期，清空金额与归类）；账本与支付方式按成员记忆在 `localStorage` | `internal/store/finance_categories.go`（`PinnedCategoryIDs`）；`internal/httpapi/handlers_finance_entries.go`；`web/src/api/finance.ts`；`web/src/components/business/FinanceEntryDialog.vue`；`web/src/views/FinanceView.vue` |
+| G-5 | §13.5 图表与可访问性 | 拆分/趋势为标准 div 条形，无 SVG、无表格视图、无键盘聚焦 | 拆分与趋势改为轻量 SVG（不引入图表库）；每个数据点 `tabindex=0` + `role="img"` + 中文 aria-label；图表/表格切换，表格视图输出具体数字；图例用文字标注「支出（-）/收入（+）」不只依赖颜色；下钻明细保留文字数值行 | `web/src/views/finance/FinanceStatsTab.vue`；`web/src/views/finance/finance.css` |
+
+补齐后验证：
+- 后端：`gofmt -l internal` 无输出；`go build` 财务相关包通过；`go test -count=1 ./internal/httpapi ./internal/store ./internal/finance` 全部通过（新增 `TestFinanceCalendarFiltersAndPinnedCategories`）。
+- 前端：`npm run typecheck`、`npm run lint`（`--max-warnings 0`）、`npm run build` 全部通过。
+- UI 走查：`impeccable detect` 对 6 个改动文件无 regex 规则发现；新增控件均使用 `--at-*` 令牌、原生 `button`/`label`/`aria-label`/`aria-pressed`/`aria-expanded`；SVG 焦点环与表格替代已具备。渲染态元素级扫描仍待运行环境。
+- 说明：`go build ./...` 当前因工作区未跟踪的 `internal/health/config.go`（健康模块在建，非本次改动）失败，财务相关包单独构建与测试均通过。
 
 ## 未完成/后续可跟进
 - 设置页「记账」分区当前合并展示通知偏好、成员授权、档案类别与审计；预算金额与排除归类的设置仍在 `FinanceView` 预算页，未迁移到设置页。

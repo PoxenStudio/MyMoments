@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import AppButton from '@/components/base/AppButton.vue';
+import AppDialog from '@/components/base/AppDialog.vue';
 import AppEmptyState from '@/components/base/AppEmptyState.vue';
 import AppIcon from '@/components/base/AppIcon.vue';
 import { downloadCsvFile, financeApi, formatYuan, type FinanceEntry, type FinanceMeta } from '@/api/finance';
@@ -31,6 +32,8 @@ const entries = ref<FinanceEntry[]>([]);
 const nextCursor = ref('');
 const entriesLoading = ref(false);
 const exporting = ref(false);
+const exportOpen = ref(false);
+const exportIncludeTransfer = ref(true);
 
 const ledgerQuery = computed<Record<string, string | number | undefined>>(() => ({
   book: filters.book || undefined,
@@ -63,8 +66,11 @@ async function loadEntries(reset = true): Promise<void> {
 async function exportCsv(): Promise<void> {
   exporting.value = true;
   try {
-    await downloadCsvFile(financeApi.exportEntriesUrl(ledgerQuery.value), '账目导出.csv');
+    const query = { ...ledgerQuery.value };
+    if (!exportIncludeTransfer.value) query.excludeTransfer = 1;
+    await downloadCsvFile(financeApi.exportEntriesUrl(query), '账目导出.csv');
     toast.push('导出已开始', 'success');
+    exportOpen.value = false;
   } catch (err) {
     showFinanceError(toast, err, '导出失败');
   } finally {
@@ -117,7 +123,7 @@ watch(() => props.refreshKey, () => {
       </select>
       <input v-model="filters.keyword" type="search" aria-label="搜索商家、备注、标签或对象" placeholder="搜索商家/备注/标签/对象" @keyup.enter="loadEntries(true)" />
       <AppButton variant="outline" size="sm" type="button" @click="loadEntries(true)">筛选</AppButton>
-      <AppButton variant="ghost" size="sm" type="button" :loading="exporting" @click="exportCsv">
+      <AppButton variant="ghost" size="sm" type="button" @click="exportOpen = true">
         <AppIcon name="download" :size="16" /> 导出 CSV
       </AppButton>
     </div>
@@ -152,5 +158,19 @@ watch(() => props.refreshKey, () => {
     <AppEmptyState v-else title="还没有账目" description="点右上角「记一笔」开始记录家庭收支" icon="wallet">
       <AppButton size="sm" type="button" @click="emit('create')">记一笔</AppButton>
     </AppEmptyState>
+
+    <AppDialog v-model="exportOpen" title="导出账目 CSV" size="sm">
+      <div class="at-stack">
+        <p class="fin-hint">导出当前筛选条件下的家庭账目，借还与往来记录请用往来页导出。</p>
+        <label class="fin-check">
+          <input v-model="exportIncludeTransfer" type="checkbox" />
+          包含内部转账（在「资金方向」列标注）
+        </label>
+      </div>
+      <template #footer>
+        <AppButton variant="ghost" @click="exportOpen = false">取消</AppButton>
+        <AppButton :loading="exporting" @click="exportCsv">导出</AppButton>
+      </template>
+    </AppDialog>
   </div>
 </template>

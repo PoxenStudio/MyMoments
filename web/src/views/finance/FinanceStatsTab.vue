@@ -43,6 +43,29 @@ const statsTrendMax = computed(() => {
   return Math.max(1, ...list.map((t) => Math.max(t.expenseCents, t.incomeCents)));
 });
 
+const breakdownView = ref<'chart' | 'table'>('chart');
+const trendView = ref<'chart' | 'table'>('chart');
+
+const breakdownItems = computed(() => statsData.value?.breakdown.items ?? []);
+const breakdownSvgHeight = computed(() => Math.max(40, breakdownItems.value.length * 30));
+const trendPoints = computed(() => {
+  const list = statsData.value?.trend ?? [];
+  return list.map((t) => ({
+    ...t,
+    expenseRatio: Math.max(0, Math.min(1, t.expenseCents / statsTrendMax.value)),
+    incomeRatio: Math.max(0, Math.min(1, t.incomeCents / statsTrendMax.value)),
+  }));
+});
+const trendSvgWidth = computed(() => Math.max(300, trendPoints.value.length * 58));
+
+function percentText(percent: number): string {
+  return `${Math.round(percent * 100)}%`;
+}
+
+function shortLabel(name: string): string {
+  return name.length > 8 ? `${name.slice(0, 8)}…` : name;
+}
+
 onMounted(() => {
   void loadStats();
 });
@@ -100,35 +123,93 @@ watch(() => props.refreshKey, () => {
 
       <div class="fin-grid-2">
         <section class="fin-card">
-          <h3>拆分（{{ statsData.breakdown.dimension }}）</h3>
-          <div v-if="statsData.breakdown.items.length">
-            <div v-for="item in statsData.breakdown.items" :key="item.key" class="fin-bd">
-              <div class="fin-bd__row">
-                <span>{{ item.name }}</span>
-                <span>{{ formatYuan(item.amountCents) }} · {{ Math.round(item.percent * 100) }}%</span>
-              </div>
-              <div class="fin-bar"><span class="fin-bar__fill" :style="{ width: Math.round(item.percent * 100) + '%' }" /></div>
-              <div v-if="item.children?.length" class="fin-bd__children">
-                <span v-for="c in item.children" :key="c.name">{{ c.name }} {{ formatYuan(c.amountCents) }}</span>
-              </div>
+          <header class="fin-card__head">
+            <h3>拆分（{{ statsData.breakdown.dimension }}）</h3>
+            <div class="fin-view-toggle" role="group" aria-label="拆分的展示方式">
+              <button type="button" :class="{ 'is-active': breakdownView === 'chart' }" :aria-pressed="breakdownView === 'chart'" @click="breakdownView = 'chart'">图表</button>
+              <button type="button" :class="{ 'is-active': breakdownView === 'table' }" :aria-pressed="breakdownView === 'table'" @click="breakdownView = 'table'">表格</button>
             </div>
-          </div>
+          </header>
+          <template v-if="breakdownItems.length">
+            <div v-if="breakdownView === 'chart'" class="fin-svg-wrap">
+              <svg class="fin-svg" :viewBox="`0 0 320 ${breakdownSvgHeight}`" preserveAspectRatio="xMinYMin meet" role="group" aria-label="分类金额条形图">
+                <g
+                  v-for="(item, idx) in breakdownItems"
+                  :key="item.key"
+                  tabindex="0"
+                  role="img"
+                  :aria-label="`${item.name}，${formatYuan(item.amountCents)}，占 ${percentText(item.percent)}`"
+                >
+                  <text x="0" :y="idx * 30 + 17" class="fin-svg__label">{{ shortLabel(item.name) }}</text>
+                  <rect x="94" :y="idx * 30 + 6" width="180" height="14" rx="4" class="fin-svg__track" />
+                  <rect x="94" :y="idx * 30 + 6" :width="Math.max(2, 180 * item.percent)" height="14" rx="4" class="fin-svg__bar" />
+                  <text x="278" :y="idx * 30 + 17" class="fin-svg__val">{{ percentText(item.percent) }}</text>
+                </g>
+              </svg>
+              <p class="fin-hint">数值：<span v-for="item in breakdownItems" :key="item.key">{{ item.name }} {{ formatYuan(item.amountCents) }}；</span></p>
+            </div>
+            <table v-else class="fin-table">
+              <caption class="at-sr-only">分类金额明细</caption>
+              <thead>
+                <tr><th scope="col">项目</th><th scope="col">金额</th><th scope="col">占比</th></tr>
+              </thead>
+              <tbody>
+                <tr v-for="item in breakdownItems" :key="item.key">
+                  <td>{{ item.name }}</td>
+                  <td>{{ formatYuan(item.amountCents) }}</td>
+                  <td>{{ percentText(item.percent) }}</td>
+                </tr>
+              </tbody>
+            </table>
+            <div v-if="breakdownItems.some((i) => i.children?.length)" class="fin-bd__children">
+              <span v-for="item in breakdownItems" :key="'c' + item.key">
+                <template v-for="c in item.children ?? []" :key="c.name">{{ item.name }}/{{ c.name }} {{ formatYuan(c.amountCents) }} </template>
+              </span>
+            </div>
+          </template>
           <p v-else class="fin-empty-line">该范围内没有数据。</p>
         </section>
 
         <section class="fin-card">
-          <h3>趋势</h3>
-          <div v-if="statsData.trend.length" class="fin-trend">
-            <div v-for="t in statsData.trend" :key="t.key" class="fin-trend__row">
-              <span class="fin-trend__label">{{ t.label }}</span>
-              <div class="fin-trend__bars">
-                <div class="fin-trend__bar fin-trend__bar--exp" :style="{ width: Math.round((t.expenseCents / statsTrendMax) * 100) + '%' }" :title="'支出 ' + formatYuan(t.expenseCents)" />
-                <div class="fin-trend__bar fin-trend__bar--inc" :style="{ width: Math.round((t.incomeCents / statsTrendMax) * 100) + '%' }" :title="'收入 ' + formatYuan(t.incomeCents)" />
-              </div>
-              <span class="fin-trend__vals">{{ formatYuan(t.expenseCents) }} / {{ formatYuan(t.incomeCents) }}</span>
-              <span v-if="t.prevExpenseCents !== undefined" class="fin-trend__prev">上期 {{ formatYuan(t.prevExpenseCents) }}</span>
+          <header class="fin-card__head">
+            <h3>趋势</h3>
+            <div class="fin-view-toggle" role="group" aria-label="趋势的展示方式">
+              <button type="button" :class="{ 'is-active': trendView === 'chart' }" :aria-pressed="trendView === 'chart'" @click="trendView = 'chart'">图表</button>
+              <button type="button" :class="{ 'is-active': trendView === 'table' }" :aria-pressed="trendView === 'table'" @click="trendView = 'table'">表格</button>
             </div>
-          </div>
+          </header>
+          <template v-if="trendPoints.length">
+            <div v-if="trendView === 'chart'" class="fin-svg-wrap">
+              <p class="fin-hint">图例：<span class="fin-svg__legend fin-svg__legend--exp">▮ 支出（-）</span> <span class="fin-svg__legend fin-svg__legend--inc">▮ 收入（+）</span></p>
+              <svg class="fin-svg" :viewBox="`0 0 ${trendSvgWidth} 130`" preserveAspectRatio="xMinYMin meet" role="group" aria-label="收支趋势柱状图">
+                <g
+                  v-for="(t, idx) in trendPoints"
+                  :key="t.key"
+                  tabindex="0"
+                  role="img"
+                  :aria-label="`${t.label}，支出 ${formatYuan(t.expenseCents)}，收入 ${formatYuan(t.incomeCents)}`"
+                >
+                  <rect :x="idx * 58 + 8" :y="112 - 92 * t.expenseRatio" width="16" :height="Math.max(1, 92 * t.expenseRatio)" rx="3" class="fin-svg__bar fin-svg__bar--exp" />
+                  <rect :x="idx * 58 + 28" :y="112 - 92 * t.incomeRatio" width="16" :height="Math.max(1, 92 * t.incomeRatio)" rx="3" class="fin-svg__bar fin-svg__bar--inc" />
+                  <text :x="idx * 58 + 26" y="126" class="fin-svg__axis" text-anchor="middle">{{ shortLabel(t.label) }}</text>
+                </g>
+              </svg>
+            </div>
+            <table v-else class="fin-table">
+              <caption class="at-sr-only">收支趋势明细</caption>
+              <thead>
+                <tr><th scope="col">期间</th><th scope="col">支出</th><th scope="col">收入</th><th scope="col">上期支出</th></tr>
+              </thead>
+              <tbody>
+                <tr v-for="t in trendPoints" :key="t.key">
+                  <td>{{ t.label }}</td>
+                  <td>{{ formatYuan(t.expenseCents) }}</td>
+                  <td>{{ formatYuan(t.incomeCents) }}</td>
+                  <td>{{ t.prevExpenseCents !== undefined ? formatYuan(t.prevExpenseCents) : '—' }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </template>
           <p v-else class="fin-empty-line">没有趋势数据。</p>
           <p v-if="statsData.compare" class="fin-hint">
             对比：上期支出 {{ formatYuan(Number(statsData.compare.prevExpenseCents ?? 0)) }}，上期收入 {{ formatYuan(Number(statsData.compare.prevIncomeCents ?? 0)) }}

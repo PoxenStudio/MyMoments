@@ -418,13 +418,13 @@ function promptMeta(prompt: HealthPromptTemplate): string {
     <AppLoading v-if="loading" :rows="6" label="正在加载健康配置" />
     <AppErrorState v-else-if="loadError" :description="loadError" @retry="loadConfig()" />
     <div v-else-if="config" class="settings">
-      <nav class="settings__tabs" role="tablist" aria-label="健康设置分类">
-        <button type="button" role="tab" :aria-selected="tab === 'metrics'" :class="{ 'is-active': tab === 'metrics' }" @click="tab = 'metrics'">指标</button>
-        <button type="button" role="tab" :aria-selected="tab === 'order'" :class="{ 'is-active': tab === 'order' }" @click="tab = 'order'">排序</button>
-        <button type="button" role="tab" :aria-selected="tab === 'custom'" :class="{ 'is-active': tab === 'custom' }" @click="tab = 'custom'">自定义指标</button>
-        <button type="button" role="tab" :aria-selected="tab === 'rules'" :class="{ 'is-active': tab === 'rules' }" @click="tab = 'rules'">标准范围</button>
-        <button type="button" role="tab" :aria-selected="tab === 'reminder'" :class="{ 'is-active': tab === 'reminder' }" @click="tab = 'reminder'">提醒</button>
-      </nav>
+      <div class="settings__tabs" role="group" aria-label="健康设置分类">
+        <button type="button" :aria-pressed="tab === 'metrics'" :class="{ 'is-active': tab === 'metrics' }" @click="tab = 'metrics'">指标</button>
+        <button type="button" :aria-pressed="tab === 'order'" :class="{ 'is-active': tab === 'order' }" @click="tab = 'order'">排序</button>
+        <button type="button" :aria-pressed="tab === 'custom'" :class="{ 'is-active': tab === 'custom' }" @click="tab = 'custom'">自定义指标</button>
+        <button type="button" :aria-pressed="tab === 'rules'" :class="{ 'is-active': tab === 'rules' }" @click="tab = 'rules'">标准范围</button>
+        <button type="button" :aria-pressed="tab === 'reminder'" :class="{ 'is-active': tab === 'reminder' }" @click="tab = 'reminder'">提醒</button>
+      </div>
 
       <section v-if="tab === 'metrics'" class="settings__section">
         <p class="settings__hint">身高、体重、视力固定启用；其余内置指标可随时停用，停用后不计入打卡与图表，历史值会保留。</p>
@@ -639,13 +639,14 @@ function promptMeta(prompt: HealthPromptTemplate): string {
         <p class="settings__hint">开启后，家人打卡出现超范围指标时，会向选中的家庭成员发送站内通知；操作者本人不会收到自己的提醒。同一位成员同一天只提醒一次。</p>
         <div class="settings__row">
           <div>
-            <strong>超范围提醒</strong>
+            <strong id="health-reminder-label">超范围提醒</strong>
             <span class="settings__meta">{{ reminderDraft.enabled ? '已开启' : '已关闭' }}</span>
           </div>
           <button
             type="button"
             role="switch"
             :aria-checked="reminderDraft.enabled"
+            aria-labelledby="health-reminder-label"
             class="settings__switch"
             :class="{ 'is-on': reminderDraft.enabled }"
             @click="reminderDraft.enabled = !reminderDraft.enabled"
@@ -710,7 +711,11 @@ function promptMeta(prompt: HealthPromptTemplate): string {
 }
 
 .settings__tabs button {
-  padding: 7px 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--at-touch-min);
+  padding: 0 4px;
   border-radius: var(--at-radius-pill);
   font-size: var(--at-text-caption);
   color: var(--at-color-muted);
@@ -720,7 +725,7 @@ function promptMeta(prompt: HealthPromptTemplate): string {
 .settings__tabs button.is-active {
   background: var(--at-bg-surface);
   color: var(--at-color-ink);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 6%);
+  box-shadow: var(--at-shadow-xs);
 }
 
 .settings__section {
@@ -849,12 +854,12 @@ function promptMeta(prompt: HealthPromptTemplate): string {
 }
 
 .settings__icon-btn {
-  width: 26px;
-  height: 26px;
+  width: var(--at-touch-min);
+  height: var(--at-touch-min);
   border-radius: var(--at-radius-md);
   border: 1px solid var(--at-color-hairline);
   color: var(--at-color-muted);
-  font-size: 12px;
+  font-size: var(--at-text-micro);
 }
 
 .settings__icon-btn:hover {
@@ -983,7 +988,13 @@ function promptMeta(prompt: HealthPromptTemplate): string {
   height: 22px;
   border-radius: var(--at-radius-pill);
   background: var(--at-color-hairline-strong);
-  transition: background 160ms ease-out;
+  transition: background var(--at-duration-fast) var(--at-ease);
+}
+
+.settings__switch::before {
+  content: '';
+  position: absolute;
+  inset: -11px -2px;
 }
 
 .settings__switch span {
@@ -994,8 +1005,8 @@ function promptMeta(prompt: HealthPromptTemplate): string {
   height: 16px;
   border-radius: 50%;
   background: var(--at-bg-surface);
-  box-shadow: 0 1px 3px rgb(0 0 0 / 18%);
-  transition: transform 160ms ease-out;
+  box-shadow: var(--at-shadow-xs);
+  transition: transform var(--at-duration-fast) var(--at-ease);
 }
 
 .settings__switch.is-on {

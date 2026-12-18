@@ -590,7 +590,7 @@ function requestDelete(): void {
 }
 
 .complete-box__hint {
-  font-size: 12px;
+  font-size: var(--at-text-micro);
   color: var(--at-color-muted);
   line-height: 1.6;
 }

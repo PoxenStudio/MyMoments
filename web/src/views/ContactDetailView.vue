@@ -237,8 +237,8 @@ onMounted(load);
 }
 .profile__name {
   font-family: var(--at-font-display);
-  font-size: var(--at-text-title);
-  font-weight: 400;
+  font-size: var(--at-text-title-md);
+  font-weight: 300;
 }
 .profile__org {
   margin-top: 4px;

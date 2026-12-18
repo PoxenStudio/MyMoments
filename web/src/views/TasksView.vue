@@ -536,7 +536,7 @@ function memberNames(task: Task): string {
   padding: 0 6px;
   border-radius: var(--at-radius-pill);
   background: var(--at-bg-surface-strong);
-  font-size: 11px;
+  font-size: var(--at-text-micro);
   color: var(--at-color-muted);
 }
 

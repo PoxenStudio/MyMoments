@@ -442,3 +442,13 @@ cd web && npm run typecheck && npm run lint && npm run build
 2. S6：提醒/通知/启动补偿、OpenAPI 收尾与通知深链。
 3. 全部阶段完成后交架构师 G2 review。
 
+## 17. G2 第 3 轮审核修复
+
+| 评审项 | 修复内容 | 涉及文件 |
+| --- | --- | --- |
+| R-6 自定义正常范围两端包含 | `customRangeParams` 正常 band 上限改 `maxInclusive:true`，偏高 band 下限改 `minInclusive:false`；新增 `TestHealthCustomMetricRangeIncludesBounds` 覆盖 60.0/100.0 正常与 59.9/100.1 需关注 | `internal/store/health_config_write.go`、`internal/httpapi/health_s5_test.go` |
+| R-7 unjudged 不参与提醒 | `ReminderAbnormalItems` 过滤 `LevelUnjudged`；新增 `TestReminderAbnormalItemsSkipsUnjudged` 覆盖成人身高无规则场景 | `internal/health/reminder.go`、`internal/health/reminder_test.go` |
+| R-8 结构化日志补齐 | 记录创建/更新/删除成功补 `health.record.created/updated/deleted`（actor_id/member_id/record_id/record_date/version/changed_keys/duration_ms）；版本冲突与同日已存在补 `health.record.conflict`；预览字段错误补 `health.assess.invalid`；单位锁定与有值删除拒绝补 `health.metric.unit_locked_rejected`/`health.metric_delete_rejected`；成员资料非法补 `health.member_profile.invalid`；均不记录原始健康数值 | `internal/httpapi/handlers_health_write.go`、`handlers_health_config.go`、`handlers_family.go` |
+
+验证：`go test ./...` 全部通过（含新增 2 个测试），`gofmt -l` 无输出；本次未改前端，未新增 UI 变更。非阻塞建议 S-4…S-12 本轮未纳入修复，留待后续或产品确认。
+

@@ -290,3 +290,88 @@ G2 门禁通过，可进入下一阶段（测试专家编写 05-test-plan.md / �
 ## 下一步
 
 退回开发修复 R-18、R-19（可顺手带上 S-11、S-12、S-14），修复后对 R-18/R-19 做专项复核；S-12/R-18 涉及新增 UI，按规则修复后仍需 impeccable 走查记录。复核通过后再进入测试专家阶段。
+
+# 评审记录：R-18、R-19 专项复核
+
+- task-id：20261218-finance-prd
+- 评审角色：架构师
+- 被审产物：`04-impl.md`「G2 收尾复核修复（R-18、R-19 与 S-11、S-12、S-14）」、`02-tech-design.md`、工作区改动
+- 日期：2026-12-18
+- 范围：定向复核 R-18、R-19 及其一起处理的 S-11、S-12、S-14
+- 模型说明：技能建议 DeepSeek V4 PRO，当前会话为 DeepSeek V4.1 Flash；按用户指示继续评审
+
+## 核验结果
+
+| 编号 | 结论 | 核验说明 |
+| --- | --- | --- |
+| R-18 核心修复 | 基本关闭，残留转 R-20 | `handlers_finance_calendar.go:53-76` 解析类别、`160-271` 月接口与 `273-329` 日接口家庭主查询固定 `Domain="family"`、`78-95` 仅按所选 `loan`/`favor` 查往来；`TestFinanceCalendarExchangeDomains`（`finance_export_test.go:118-190`）通过，覆盖仅借还、家庭+借还、仅人情、全部类别。前端月格子渲染空心圆点 + 虚线金额、`toggleDomain` 移除家庭后清空归类筛选已实现（`FinanceCalendarTab.vue:125-167,212-229,416-425`）。但残留两处交互问题（R-20） |
+| R-19 | 已关闭 | 后端 `PinnedCategoryIDs` 共用 `hasPrefs`、过滤停用（`finance_categories.go:103-127`），`TestFinanceCategoryPrefsEmptyAndDisabled` 通过；设置页「我的常用归类」配置（`FinanceSettingsPanel.vue:56-101,260-284`）、最近 5 个使用归类置顶与常用归类合并、首页卡片快捷按钮并携带 `categoryId` 打开记一笔（`FinanceCard.vue:38-61,98-110`）、快捷区过滤停用归类均已实现 |
+| S-11 | 已关闭 | `TestFinanceEntriesExportExcludeTransfer` 通过（默认含内部转账、`excludeTransfer=1` 排除） |
+| S-12 | 已关闭 | chip 公共样式迁入 `finance.css:122-124`，日历类别 chip 生效 |
+| S-14 | 已关闭 | 新建保存后切回明细页签并高亮新增行 1 秒（`FinanceView.vue:117-135`、`FinanceLedgerTab.vue:11-16,133`） |
+
+## 结论
+
+需修改
+
+## 阻塞项
+
+| 编号 | 严重度 | 类别 | 问题 | 依据（文件:行） | 修改要求 |
+| --- | --- | --- | --- | --- | --- |
+| R-20 | P1 | 交互不符 / 边界逻辑（R-18 残留） | ① 日视图空态文案与往来展示冲突：日面板在 `calDayData.entries.length === 0` 时即显示「当天没有符合筛选条件的账目」，随后仍渲染 `calDayData.exchanges`；只勾「借还」或「人情往来」（PRD 示例场景）点击有往来记录的日期时，会同时看到“没有符合筛选条件的账目”和往来列表，违反 PRD §14.6「筛选结果为空时才显示该文案」。② 家庭与借还/人情同时勾选且设置了归类（或节日）筛选时，`calendarExchanges` 直接复制了 `calendarBaseFilter` 的 `f`，带上了仅属于家庭域的条件（`CategoryID`/`CategoryIDs`/`Festival`，`entryWhere` 据此过滤 `e.category_id`/`festival_key`），导致借还/人情记录被全部过滤、不再显示；PRD §14.6 明确「归类：借还类别下不显示」，即归类筛选只作用于家庭域。 | `web/src/views/finance/FinanceCalendarTab.vue:436-458`（第 445 行空态条件仅看 entries）；`internal/httpapi/handlers_finance_calendar.go:78-95`（往来查询复制 f）；`internal/store/finance_entries.go:710-722,759-762`；PRD §14.6（`docs/prd/PRD-家庭记账.md:1306,1308,1318`）；`finance_export_test.go:118-190` 未覆盖组合筛选 | 1）日视图空态仅在 `entries` 与 `exchanges` 均为空时显示；有往来无家庭账目时仅显示往来列表（可省略家庭空态或用中性提示）；2）`calendarExchanges` 在复用基础筛选前清空家庭专属条件（至少 `CategoryID=0`、`CategoryIDs=nil`、`Festival=""`，并确认 `Direction` 对所选借还/人情域无效时行为符合交互，如借还与家庭同时选中且方向=支出时的展示口径需一致）；3）补用例：`domain=family,loan&categoryIds=<expenseCat>&includeExchanges=1` 时 `entries` 只含归类命中的家庭记录、`exchanges` 仍返回借还记录；4）前端对只选借还/人情的日期空态与往来列表做一次走查并记录。 |
+| R-21 | P1 | 完整性缺失 / 04 与代码不一致（G-1 关联遗留） | PRD §14.6 要求「从筛选结果『记一笔』时，表单预填当前的记账类别、资金方向与归类（若只选了一个）」，但前端仅传日期：`FinanceCalendarTab.vue:459` `emit('create', calDayData.date)`、`FinanceView.vue:336` `@create="openCreate"` 只收到日期，`openCreate`（`FinanceView.vue:88-96`）还把 `presetDomain/presetObject` 重置为 undefined；`FinanceEntryDialog` 未提供 `presetDirection` 入参，无法预填非默认方向（如收入/还）。同时 `04-impl.md` G-1 声明「筛选参数同样作用于日视图与『在这天记一笔』预填」，与实现不符。此外 `FinanceView.vue:286-297` 的 `?new=1&domain=...&objectType=...&objectId=...` 深链在设置 `presetDomain/presetObject` 后立即调用 `openCreate()` 将其清空，路由预填同样失效。 | `web/src/views/finance/FinanceCalendarTab.vue:459`；`web/src/views/FinanceView.vue:88-96,286-297,336`；`web/src/components/business/FinanceEntryDialog.vue:20-31,132-134`；PRD §14.6（`docs/prd/PRD-家庭记账.md:1317`）；`04-impl.md:194`（G-1 第 1 行/PRD 差距补齐表 G-1） | 1）`FinanceEntryDialog` 增加 `presetDirection`（或 `preset` 组合对象）入参，在创建表单初始化时应用，仅当预填方向属于当前类别可选项时生效；2）`FinanceCalendarTab` 在「在这天记一笔」时把当前筛选的记账类别（单选时）/资金方向（单选且与类别匹配时）/归类（仅一个且属于家庭域时）传给 `FinanceView`；`openCreate` 接受这些预填参数且不再清空路由深链所需值（深链参数改由调用方显式传入或 `openCreate` 区分重置与预填）；3）核对 `?new=1&domain=loan&objectType=user&objectId=...` 深链恢复预填；4）更新 `04-impl.md` G-1 描述为实际行为并记录验证方式。 |
+
+## 非阻塞建议
+
+| 编号 | 建议 | 依据 |
+| --- | --- | --- |
+| S-15 | 设置页「记账」Panel 副标题仍为「记账通知偏好、成员财务授权与审计。」，未包含新增的「我的常用归类」，建议同步文案。 | `web/src/views/SettingsView.vue:262` |
+| S-16 | R-18/R-19 修复后 `impeccable detect` 仅覆盖正则规则（运行态元素级未执行）；R-20/R-21 修复涉及新增/调整 UI 时同步补源码走查记录。 | `04-impl.md:219` |
+
+## 复核验证
+
+- 后端：`gofmt -l internal` 无输出；`go build ./internal/httpapi ./internal/store` 通过；专项用例 `go test -count=1 ./internal/httpapi -run 'TestFinanceCalendarExchangeDomains|TestFinanceCategoryPrefsEmptyAndDisabled|TestFinanceEntriesExportExcludeTransfer' -v` 全部通过。
+- 前端：`npm run typecheck` 通过、`npm run lint`（`--max-warnings 0`）通过；开发侧记录 `npm run build` 通过。
+
+## 下一步
+
+退回开发修复 R-20、R-21（可顺手处理 S-15），修复后对 R-20/R-21 做收尾确认；通过后再进入测试专家阶段。
+
+# 评审记录：R-20、R-21 收尾确认
+
+- task-id：20261218-finance-prd
+- 评审角色：架构师
+- 被审产物：`04-impl.md`「G2 专项复核修复（R-20、R-21、S-15）」、`02-tech-design.md`、工作区改动
+- 日期：2026-12-18
+- 范围：R-20、R-21 修复确认及 S-15 顺带项核验
+- 模型说明：技能建议 DeepSeek V4 PRO，当前会话为 DeepSeek V4.1 Flash；按用户指示继续评审
+
+## 核验结果
+
+| 编号 | 结论 | 核验说明 |
+| --- | --- | --- |
+| R-20 | 已关闭 | ① 日视图空态仅在 `entries` 与 `exchanges` 均为空时显示（`FinanceCalendarTab.vue:465`），只选借还/人情时不再出现矛盾空态提示；② `calendarExchanges` 清空 `CategoryID`/`CategoryIDs`/`Festival`（`handlers_finance_calendar.go:87-92`），家庭专属筛选不再误伤往来查询；③ `TestFinanceCalendarExchangeDomains` 新增 `domain=family,loan&categoryIds=<expenseCat>&includeExchanges=1` 断言（`finance_export_test.go:160-173`），验证家庭记录按归类过滤、借还往来不被隐藏；方向筛选保持全局语义并在 02/04 明确 |
+| R-21 | 已关闭 | ① `FinanceEntryDialog` 新增 `presetDirection`，与 `presetCategoryId` 在 `nextTick` 中统一应用并覆盖支出/收入/内部转账/借还/人情方向（`FinanceEntryDialog.vue:29-32,165-189`），归类方向与业务校验一致；② `FinanceCalendarTab.createFromFilter` 按筛选的单一记账类别/方向与单一归类传入预填（`FinanceCalendarTab.vue:278-295`），`FinanceView.openCreate(date, presets)` 接收 domain/direction/categoryId/object 且不再清空路由预填（`FinanceView.vue:65-74,96-126,299-311`）；③ `?new=1&domain=...&objectType=...&objectId=...` 深链预填恢复；④ `02-tech-design.md`/`10-family-finance.md` 与 `04-impl.md` G-1 描述同步为实际行为 |
+| S-15 | 已关闭 | 设置页「记账」分区副标题已包含「我的常用归类」（`SettingsView.vue:262`） |
+
+## 结论
+
+通过
+
+阻塞项：无（P0：0，P1：0）
+
+## 非阻塞建议
+
+| 编号 | 建议 | 依据 |
+| --- | --- | --- |
+| S-16 | R-20/R-21 涉及 UI 调整，`impeccable detect` 目前仅执行正则规则（4 个改动文件无发现），元素级渲染态扫描待有运行环境时补做；组件/E2E 测试仍由测试专家阶段覆盖。 | `04-impl.md:221-233`；`03-arch-review.md` 前序 S-16 |
+| S-17 | 主 PRD 隐私/导航/通知章节同步与 OpenAPI 剩余财务子路径 schema 仍待产品侧/收尾补齐（非代码阻塞）。 | `04-impl.md` 未完成/后续可跟进 |
+
+## 复核验证
+
+- 后端：`gofmt -l internal` 无输出；`go build ./internal/httpapi ./internal/store` 通过；`go test -count=1 ./internal/httpapi -run 'TestFinanceCalendarExchangeDomains|TestFinanceCategoryPrefsEmptyAndDisabled|TestFinanceEntriesExportExcludeTransfer' -v` 全部通过（3/3）。
+- 前端：`npm run typecheck` 通过、`npm run lint`（`--max-warnings 0`）通过；开发侧记录 `npm run build` 通过。
+
+## 下一步
+
+G2 实现评审及所有专项复核已通过，进入测试专家阶段：编写 `05-test-plan.md`、开发测试脚本并执行产出 `06-test-report.md`，随后由领域专家做终验。

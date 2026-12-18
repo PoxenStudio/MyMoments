@@ -82,6 +82,17 @@ func (s *Server) handleHealthAssess(w http.ResponseWriter, r *http.Request) {
 	}
 	items := engine.AssessAll(subject, req.Draft, history, member.DisplayName)
 	version := engine.Version()
+	invalidKeys := make([]string, 0)
+	errorCount := 0
+	for _, item := range items {
+		if !item.ValueValid || len(item.FieldErrors) > 0 {
+			invalidKeys = append(invalidKeys, item.MetricKey)
+			errorCount += len(item.FieldErrors)
+		}
+	}
+	if errorCount > 0 {
+		slog.Info("health.assess.invalid", "member_id", member.ID, "metric_keys", invalidKeys, "error_count", errorCount, "config_version", version)
+	}
 	writeJSON(w, http.StatusOK, healthAssessResponse{
 		ConfigVersion: version,
 		Stale:         req.ConfigVersion != "" && req.ConfigVersion != version,
@@ -345,6 +356,16 @@ func (s *Server) dispatchHealthReminder(ctx context.Context, cfg *health.Config,
 	slog.Info("health.reminder.triggered", "log_id", logID, "member_id", member.ID, "items", len(items), "recipients", len(recipients))
 }
 
+func healthChangeKeys(changes []healthRecordChangeDTO) []string {
+	keys := make([]string, 0, len(changes))
+	for _, change := range changes {
+		if key := strings.TrimSpace(change.MetricKey); key != "" {
+			keys = append(keys, key)
+		}
+	}
+	return keys
+}
+
 func healthCanonicalValue(value, secondary string) string {
 	value = strings.TrimSpace(value)
 	secondary = strings.TrimSpace(secondary)
@@ -382,7 +403,7 @@ func (s *Server) healthConflictRecord(ctx context.Context, cfg *health.Config, d
 	}
 }
 
-func (s *Server) healthVersionConflictError(ctx context.Context, cfg *health.Config, detail *store.HealthRecordDetail, baseValues []healthRecordBaseValueDTO, myKeys []string) *APIError {
+func (s *Server) healthVersionConflictError(ctx context.Context, cfg *health.Config, detail *store.HealthRecordDetail, baseValues []healthRecordBaseValueDTO, myKeys []string, actorID, baseVersion int64) *APIError {
 	latest := s.healthConflictRecord(ctx, cfg, detail)
 	latestMap := make(map[string]string, len(latest.Values))
 	for _, value := range latest.Values {
@@ -413,6 +434,7 @@ func (s *Server) healthVersionConflictError(ctx context.Context, cfg *health.Con
 			}
 		}
 	}
+	slog.Warn("health.record.conflict", "actor_id", actorID, "member_id", detail.Record.MemberID, "record_id", detail.Record.ID, "record_date", detail.Record.RecordDate, "base_version", baseVersion, "latest_version", detail.Record.Version, "overlap_keys", overlapKeys)
 	return &APIError{
 		Status:  http.StatusConflict,
 		Code:    "health.version_conflict",
@@ -428,7 +450,7 @@ func (s *Server) healthVersionConflictError(ctx context.Context, cfg *health.Con
 	}
 }
 
-func (s *Server) healthRecordExistsError(ctx context.Context, cfg *health.Config, detail *store.HealthRecordDetail, changes []healthRecordChangeDTO) *APIError {
+func (s *Server) healthRecordExistsError(ctx context.Context, cfg *health.Config, detail *store.HealthRecordDetail, changes []healthRecordChangeDTO, actorID int64) *APIError {
 	myKeys := make([]string, 0, len(changes))
 	for _, change := range changes {
 		key := strings.TrimSpace(change.MetricKey)
@@ -436,6 +458,7 @@ func (s *Server) healthRecordExistsError(ctx context.Context, cfg *health.Config
 			myKeys = append(myKeys, key)
 		}
 	}
+	slog.Warn("health.record.conflict", "actor_id", actorID, "member_id", detail.Record.MemberID, "record_id", detail.Record.ID, "record_date", detail.Record.RecordDate, "base_version", 0, "latest_version", detail.Record.Version, "overlap_keys", []string{})
 	return &APIError{
 		Status:  http.StatusConflict,
 		Code:    "health.version_conflict",
@@ -469,6 +492,7 @@ func (s *Server) handleHealthRecordCreate(w http.ResponseWriter, r *http.Request
 }
 
 func (s *Server) createHealthRecord(r *http.Request, actor *model.User) (int, any, error) {
+	start := time.Now()
 	ctx := r.Context()
 	memberID, err := parseID(r, "id")
 	if err != nil {
@@ -512,7 +536,7 @@ func (s *Server) createHealthRecord(r *http.Request, actor *model.User) (int, an
 		return 0, nil, serverError(err)
 	}
 	if existing != nil {
-		return 0, nil, s.healthRecordExistsError(ctx, cfg, existing, req.Changes)
+		return 0, nil, s.healthRecordExistsError(ctx, cfg, existing, req.Changes, actor.ID)
 	}
 	lastGlucose := s.healthLastGlucoseSubtype(ctx, cfg, member.ID, date)
 	age, ageKnown := healthAgeAt(member, date, loc)
@@ -553,13 +577,14 @@ func (s *Server) createHealthRecord(r *http.Request, actor *model.User) (int, an
 			return 0, nil, serverError(loadErr)
 		}
 		if latest != nil {
-			return 0, nil, s.healthRecordExistsError(ctx, cfg, latest, req.Changes)
+			return 0, nil, s.healthRecordExistsError(ctx, cfg, latest, req.Changes, actor.ID)
 		}
 		return 0, nil, conflict("这一天已经有记录")
 	}
 	if err != nil {
 		return 0, nil, serverError(err)
 	}
+	slog.Info("health.record.created", "actor_id", actor.ID, "member_id", member.ID, "record_id", detail.Record.ID, "record_date", date, "version", detail.Record.Version, "changed_keys", healthChangeKeys(req.Changes), "duration_ms", time.Since(start).Milliseconds())
 	return s.healthRecordWriteResult(ctx, cfg, engine, actor, member, loc, detail, http.StatusCreated)
 }
 
@@ -572,6 +597,7 @@ func (s *Server) handleHealthRecordPatch(w http.ResponseWriter, r *http.Request)
 }
 
 func (s *Server) patchHealthRecord(r *http.Request, actor *model.User) (int, any, error) {
+	start := time.Now()
 	ctx := r.Context()
 	memberID, err := parseID(r, "id")
 	if err != nil {
@@ -683,16 +709,18 @@ func (s *Server) patchHealthRecord(r *http.Request, actor *model.User) (int, any
 		if latest == nil {
 			return 0, nil, healthRecordDeletedError(member.ID, date)
 		}
-		return 0, nil, s.healthVersionConflictError(ctx, cfg, latest, req.BaseValues, myKeys)
+		return 0, nil, s.healthVersionConflictError(ctx, cfg, latest, req.BaseValues, myKeys, actor.ID, req.BaseVersion)
 	case errors.Is(err, store.ErrHealthEmptyRecord):
 		return 0, nil, &APIError{Status: http.StatusUnprocessableEntity, Code: "health.empty_record_use_delete", Message: "记录已清空，请改为删除这条记录"}
 	case err != nil:
 		return 0, nil, serverError(err)
 	}
+	slog.Info("health.record.updated", "actor_id", actor.ID, "member_id", member.ID, "record_id", patched.Record.ID, "record_date", date, "version", patched.Record.Version, "changed_keys", myKeys, "duration_ms", time.Since(start).Milliseconds())
 	return s.healthRecordWriteResult(ctx, cfg, engine, actor, member, loc, patched, http.StatusOK)
 }
 
 func (s *Server) handleHealthRecordDelete(w http.ResponseWriter, r *http.Request) {
+	start := time.Now()
 	actor, _ := currentUser(r)
 	ctx := r.Context()
 	memberID, err := parseID(r, "id")
@@ -762,11 +790,12 @@ func (s *Server) handleHealthRecordDelete(w http.ResponseWriter, r *http.Request
 			writeError(w, healthRecordDeletedError(member.ID, detail.Record.RecordDate))
 			return
 		}
-		writeError(w, s.healthVersionConflictError(ctx, cfg, latest, nil, []string{}))
+		writeError(w, s.healthVersionConflictError(ctx, cfg, latest, nil, []string{}, actor.ID, baseVersion))
 		return
 	case err != nil:
 		writeError(w, serverError(err))
 		return
 	}
+	slog.Info("health.record.deleted", "actor_id", actor.ID, "member_id", member.ID, "record_id", recordID, "record_date", detail.Record.RecordDate, "version", baseVersion, "changed_keys", []string{}, "duration_ms", time.Since(start).Milliseconds())
 	w.WriteHeader(http.StatusNoContent)
 }

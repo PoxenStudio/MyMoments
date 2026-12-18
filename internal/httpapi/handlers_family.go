@@ -72,6 +72,7 @@ type createMemberRequest struct {
 }
 
 func (s *Server) handleMemberCreate(w http.ResponseWriter, r *http.Request) {
+	actor, _ := currentUser(r)
 	var req createMemberRequest
 	if err := decodeJSON(r, &req); err != nil {
 		writeError(w, err)
@@ -133,6 +134,7 @@ func (s *Server) handleMemberCreate(w http.ResponseWriter, r *http.Request) {
 	}
 	gender, ok := normalizeGender(req.Gender)
 	if !ok {
+		slog.Warn("health.member_profile.invalid", "actor_id", actor.ID, "target_id", 0, "field", "gender")
 		writeError(w, badRequest("性别只能是 male 或 female"))
 		return
 	}
@@ -141,6 +143,7 @@ func (s *Server) handleMemberCreate(w http.ResponseWriter, r *http.Request) {
 	}
 	if birthDate := strings.TrimSpace(req.BirthDate); birthDate != "" {
 		if !validBirthDate(birthDate, s.today()) {
+			slog.Warn("health.member_profile.invalid", "actor_id", actor.ID, "target_id", 0, "field", "birthDate")
 			writeError(w, badRequest("出生日期需为不晚于今天的公历日期"))
 			return
 		}
@@ -246,6 +249,7 @@ func (s *Server) handleMemberPatch(w http.ResponseWriter, r *http.Request) {
 	if req.Gender != nil {
 		gender, ok := normalizeGender(*req.Gender)
 		if !ok {
+			slog.Warn("health.member_profile.invalid", "actor_id", actor.ID, "target_id", target.ID, "field", "gender")
 			writeError(w, badRequest("性别只能是 male 或 female"))
 			return
 		}
@@ -261,6 +265,7 @@ func (s *Server) handleMemberPatch(w http.ResponseWriter, r *http.Request) {
 			target.BirthDate = nil
 		} else {
 			if !validBirthDate(birthDate, s.today()) {
+				slog.Warn("health.member_profile.invalid", "actor_id", actor.ID, "target_id", target.ID, "field", "birthDate")
 				writeError(w, badRequest("出生日期需为不晚于今天的公历日期"))
 				return
 			}

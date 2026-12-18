@@ -124,7 +124,7 @@ function onChange(event: Event): void {
   border-radius: 50%;
   border: 2px solid var(--at-bg-surface);
   background: var(--at-color-ink);
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+  box-shadow: var(--at-shadow-xs);
 }
 
 .at-slider__input::-moz-range-thumb {

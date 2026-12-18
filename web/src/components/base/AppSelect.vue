@@ -87,7 +87,7 @@ const emit = defineEmits<{ 'update:modelValue': [value: string] }>();
 
 @media (max-width: 639px) {
   .at-select__control {
-    font-size: 16px;
+    font-size: var(--at-text-body);
   }
 }
 </style>

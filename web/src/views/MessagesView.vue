@@ -300,15 +300,14 @@ async function confirmDelete(): Promise<void> {
     </section>
 
     <div class="toolbar">
-      <div class="toolbar__tabs" role="tablist" aria-label="留言筛选">
+      <div class="toolbar__tabs" role="group" aria-label="留言筛选">
         <button
           v-for="tab in filterTabs"
           :key="tab.key"
           type="button"
-          role="tab"
           class="toolbar__tab"
           :class="{ 'is-active': filter === tab.key }"
-          :aria-selected="filter === tab.key"
+          :aria-pressed="filter === tab.key"
           @click="filter = tab.key"
         >
           {{ tab.label }}
@@ -555,7 +554,11 @@ async function confirmDelete(): Promise<void> {
 }
 
 .toolbar__tab {
-  padding: 7px 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--at-touch-min);
+  padding: 0 var(--at-space-4);
   border-radius: var(--at-radius-pill);
   font-size: var(--at-text-caption);
   color: var(--at-color-muted);
@@ -639,12 +642,12 @@ async function confirmDelete(): Promise<void> {
   padding: 1px 8px;
   border-radius: var(--at-radius-pill);
   background: var(--at-bg-surface-strong);
-  font-size: 11px;
+  font-size: var(--at-text-micro);
   color: var(--at-color-body-strong);
 }
 
 .post__visibility {
-  font-size: 11px;
+  font-size: var(--at-text-micro);
   color: var(--at-color-muted);
   border: 1px solid var(--at-color-hairline);
   border-radius: var(--at-radius-pill);

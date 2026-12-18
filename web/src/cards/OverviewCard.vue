@@ -78,7 +78,7 @@ const nextEvent = computed(() => d.value?.nextEvent ?? null);
 .overview__stat dd {
   margin-top: 2px;
   font-family: var(--at-font-display);
-  font-size: 30px;
+  font-size: var(--at-text-display-md);
   font-weight: 300;
   line-height: 1.1;
   color: var(--at-color-ink);

@@ -36,7 +36,7 @@ func ReminderAbnormalItems(cfg *Config, values []ReminderValueInput, assessments
 		if !ok || !assessment.ValueValid {
 			continue
 		}
-		if assessment.Level == "" || assessment.Level == LevelNormal {
+		if assessment.Level == "" || assessment.Level == LevelNormal || assessment.Level == LevelUnjudged {
 			continue
 		}
 		metric, ok := cfg.MetricByKey(value.MetricKey)

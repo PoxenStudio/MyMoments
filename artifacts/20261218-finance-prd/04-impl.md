@@ -203,6 +203,33 @@ cd web && npm run typecheck && npx eslint src && npm run build
 - UI 走查：`impeccable detect` 对 6 个改动文件无 regex 规则发现；新增控件均使用 `--at-*` 令牌、原生 `button`/`label`/`aria-label`/`aria-pressed`/`aria-expanded`；SVG 焦点环与表格替代已具备。渲染态元素级扫描仍待运行环境。
 - 说明：`go build ./...` 当前因工作区未跟踪的 `internal/health/config.go`（健康模块在建，非本次改动）失败，财务相关包单独构建与测试均通过。
 
+## G2 收尾复核修复（R-18、R-19 与 S-11、S-12、S-14）
+
+| 编号 | 修复内容 | 代码位置 |
+|---|---|---|
+| R-18 | 后端日历月/日主查询仅取家庭域：`calendarSelectedDomains` 解析 `domain`，不含 `family` 时家庭明细与汇总为空；往来 `exchanges` 仅查询所选 `loan`/`favor` 子集（后端 `calendarExchanges`）；新增用例 `TestFinanceCalendarExchangeDomains` 覆盖仅借还、家庭+借还、仅人情、全部类别四组断言。前端月格子渲染往来空心标记 + 虚线金额（聚合当日所选往来域笔数与金额，`role="img"` 中文 aria-label），日视图往来金额同样空心点 + 虚线；`toggleDomain` 在移除家庭类别后清空归类筛选；空态判断含 `exchanges`。 | `internal/httpapi/handlers_finance_calendar.go`；`web/src/views/finance/FinanceCalendarTab.vue`；`web/src/views/finance/finance.css`；`internal/httpapi/finance_export_test.go` |
+| R-19 | 后端 `PinnedCategoryIDs` 与 `categoryPrefs` 共用 `hasPrefs` 判定：偏好存在但全部未置顶时返回空数组不回退默认，偏好查询过滤 `is_disabled=0`；新增 `TestFinanceCategoryPrefsEmptyAndDisabled`。前端设置页「记账」分区新增「我的常用归类」（最多 8 个、添加/上移/下移/移除、保存调用 `PUT /finance/category-prefs`）；记一笔快捷区合并「最近使用 5 个自动置顶」（`localStorage finance.recentCategoryIds.{userId}`，保存创建时记录）与个人常用归类，按方向过滤并保持前 6 + 更多；首页 `FinanceCard` 新增常用归类快捷按钮（最近 + 常用前 6），点击跳 `/finance?new=1&categoryId=...` 预选归类打开记一笔；快捷区过滤停用归类。 | `internal/store/finance_categories.go`；`web/src/components/business/FinanceSettingsPanel.vue`；`web/src/components/business/FinanceEntryDialog.vue`；`web/src/views/FinanceView.vue`；`web/src/cards/FinanceCard.vue` |
+| S-11 | 新增 `TestFinanceEntriesExportExcludeTransfer`：默认导出含内部转账，`excludeTransfer=1` 排除内部转账且保留普通支出。 | `internal/httpapi/finance_export_test.go` |
+| S-12 | 将 `.fin-form__chips` / `.fin-form__chip` 公共样式从 `FinanceEntryDialog.vue` scoped 样式移至 `finance.css`，日历筛选类别 chip 样式生效。 | `web/src/views/finance/finance.css`；`web/src/components/business/FinanceEntryDialog.vue` |
+| S-14 | 新建账目保存后切回「明细」页签并高亮新增行 1 秒（`FinanceLedgerTab.highlightEntryId`）；保存后「再记一笔」入口始终可见；编辑保存不触发切换/高亮。 | `web/src/views/FinanceView.vue`；`web/src/views/finance/FinanceLedgerTab.vue`；`web/src/views/finance/finance.css` |
+
+修复后验证：
+- 后端：`gofmt -l internal` 无输出；`go test -count=1 ./internal/httpapi ./internal/store ./internal/finance` 全部通过（新增 `TestFinanceCalendarExchangeDomains`、`TestFinanceCategoryPrefsEmptyAndDisabled`、`TestFinanceEntriesExportExcludeTransfer`）。
+- 前端：`npm run typecheck`、`npm run lint`（`--max-warnings 0`）、`npm run build` 全部通过。
+- UI 走查（impeccable）：本轮加载 context + 读取 `reference/craft-floor.md` 对照检查；`detect` 扫描 7 个改动文件无 regex 规则发现（元素级规则需运行态，未执行）。走查中修正：往来标记由 Unicode 字符改为 CSS 空心圆点 + 虚线数值，避免字形不一致；快捷 chip 最小高度 32px、焦点环、`aria-label`/`aria-expanded`/`aria-pressed` 齐全；设置页新增下拉与操作按钮使用 `--at-*` 令牌与原生可访问控件；空态、无数据、禁用态均覆盖。结论：源码与检测器层面通过，运行态渲染扫描待补。
+
+## G2 专项复核修复（R-20、R-21、S-15）
+
+| 编号 | 修复内容 | 代码位置 |
+|---|---|---|
+| R-20 | ① 日视图空态提示改为仅在 `entries` 与 `exchanges` 均为空时显示；只选借还/人情且有往来的日期仅展示往来列表，不再出现“没有符合筛选条件的账目”矛盾提示。② `calendarExchanges` 复制基础筛选后清空家庭专属条件 `CategoryID`/`CategoryIDs`/`Festival`，家庭+借还/人情同时勾选并设置归类/节日筛选时往来仍正常返回；`TestFinanceCalendarExchangeDomains` 增补 `domain=family,loan&categoryIds=...` 组合断言。③ 方向筛选保持全局语义：选定方向后仅展示该方向记录（借还/人情与家庭方向互斥时对应域为空）。 | `web/src/views/finance/FinanceCalendarTab.vue:465`；`internal/httpapi/handlers_finance_calendar.go:87-92`；`internal/httpapi/finance_export_test.go:160-173` |
+| R-21 | ① `FinanceEntryDialog` 新增 `presetDirection` 入参，与 `presetCategoryId` 一起在弹窗 watcher 的 `nextTick` 中应用（避免被类别重置逻辑覆盖；归类与方向不一致时以归类方向为准）。② `FinanceCalendarTab.createFromFilter` 按当前筛选组装预填参数：单一记账类别/方向、且家庭域仅选一个归类时传给 `create`；`FinanceView.openCreate(date, presets)` 统一接收 domain/direction/categoryId/object 且不再覆盖路由预填。③ 修复 `?new=1&domain=...&objectType=...&objectId=...` 深链：改为在调用 `openCreate` 时传入预填对象，不再先赋值再被重置。④ 同步修正 04 中 G-1 的预填描述为实际行为。 | `web/src/views/finance/FinanceCalendarTab.vue:16-20,278-295,479`；`web/src/views/FinanceView.vue:65-74,96-126,299-311,453-456`；`web/src/components/business/FinanceEntryDialog.vue:29-32,165-189` |
+| S-15 | 设置页「记账」分区副标题补充「我的常用归类」。 | `web/src/views/SettingsView.vue:262` |
+
+验证：
+- 后端：`gofmt -l internal` 无输出；`go test -count=1 ./internal/httpapi -run 'TestFinanceCalendarExchangeDomains|TestFinanceCategoryPrefsEmptyAndDisabled|TestFinanceEntriesExportExcludeTransfer' -v` 全部通过。
+- 前端：`npm run typecheck`、`npm run lint`（`--max-warnings 0`）、`npm run build` 通过；`impeccable detect` 扫描 4 个改动 UI 文件无 regex 发现（渲染态元素级扫描仍待补）。
+
 ## 未完成/后续可跟进
 - 设置页「记账」分区当前合并展示通知偏好、成员授权、档案类别与审计；预算金额与排除归类的设置仍在 `FinanceView` 预算页，未迁移到设置页。
 - 前端组件级/E2E 测试未执行；impeccable 已完成源码与检测器走查，真实浏览器渲染态（窄屏/深浅主题/元素级对比度扫描）待有运行环境与种子数据时补做。

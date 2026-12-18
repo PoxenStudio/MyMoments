@@ -161,11 +161,10 @@ function mediaURL(id: number): string {
           <input v-model="anchor" type="date" aria-label="锚点日期" />
         </label>
         <AppButton variant="ghost" size="sm" @click="anchor = today">回到今天</AppButton>
-        <div class="segmented" role="tablist" aria-label="浏览方向">
+        <div class="segmented" role="group" aria-label="浏览方向">
           <button
             type="button"
-            role="tab"
-            :aria-selected="direction === 'past'"
+            :aria-pressed="direction === 'past'"
             :class="{ 'is-active': direction === 'past' }"
             @click="direction = 'past'"
           >
@@ -173,8 +172,7 @@ function mediaURL(id: number): string {
           </button>
           <button
             type="button"
-            role="tab"
-            :aria-selected="direction === 'future'"
+            :aria-pressed="direction === 'future'"
             :class="{ 'is-active': direction === 'future' }"
             @click="direction = 'future'"
           >
@@ -326,7 +324,11 @@ function mediaURL(id: number): string {
 }
 
 .segmented button {
-  padding: 6px 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--at-touch-min);
+  padding: 0 18px;
   border-radius: var(--at-radius-pill);
   font-size: var(--at-text-micro);
   color: var(--at-color-muted);
@@ -345,7 +347,10 @@ function mediaURL(id: number): string {
 }
 
 .chip {
-  padding: 6px 13px;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--at-touch-min);
+  padding: 0 13px;
   border: 1px solid var(--at-color-hairline);
   border-radius: var(--at-radius-pill);
   background: var(--at-bg-surface);
@@ -400,7 +405,7 @@ function mediaURL(id: number): string {
 
 .partial {
   font-size: var(--at-text-micro);
-  color: var(--at-color-warning, #8a5a00);
+  color: var(--at-color-warning);
 }
 
 .loading {
@@ -504,7 +509,7 @@ function mediaURL(id: number): string {
   flex: 0 0 auto;
   padding: 1px 8px;
   border-radius: var(--at-radius-pill);
-  font-size: 11px;
+  font-size: var(--at-text-micro);
   background: var(--at-bg-surface-strong);
   color: var(--at-color-muted);
 }
@@ -541,7 +546,7 @@ function mediaURL(id: number): string {
   align-items: center;
   gap: var(--at-space-3);
   margin-top: var(--at-space-2);
-  font-size: 11px;
+  font-size: var(--at-text-micro);
   color: var(--at-color-muted);
 }
 

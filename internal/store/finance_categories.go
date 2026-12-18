@@ -101,33 +101,34 @@ func (s *Store) ListFinanceCategories(ctx context.Context, userID int64) ([]mode
 
 // PinnedCategoryIDs 按个人偏好顺序返回常用归类 ID（未设置偏好时用默认集合）。
 func (s *Store) PinnedCategoryIDs(ctx context.Context, userID int64) ([]int64, error) {
-	rows, err := s.DB.QueryContext(ctx, `SELECT p.category_id FROM finance_category_prefs p
-		JOIN finance_categories c ON c.id = p.category_id
-		WHERE p.user_id = ? AND p.pinned = 1 AND c.deleted_at IS NULL ORDER BY p.sort_order, p.category_id`, userID)
+	_, _, hasPrefs, err := s.categoryPrefs(ctx, userID)
 	if err != nil {
 		return nil, err
 	}
-	ids := make([]int64, 0, 8)
-	for rows.Next() {
-		var id int64
-		if err := rows.Scan(&id); err != nil {
-			rows.Close()
+	if hasPrefs {
+		rows, err := s.DB.QueryContext(ctx, `SELECT p.category_id FROM finance_category_prefs p
+			JOIN finance_categories c ON c.id = p.category_id
+			WHERE p.user_id = ? AND p.pinned = 1 AND c.deleted_at IS NULL AND c.is_disabled = 0
+			ORDER BY p.sort_order, p.category_id`, userID)
+		if err != nil {
 			return nil, err
 		}
-		ids = append(ids, id)
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	if len(ids) > 0 {
-		return ids, nil
+		defer rows.Close()
+		ids := make([]int64, 0, 8)
+		for rows.Next() {
+			var id int64
+			if err := rows.Scan(&id); err != nil {
+				return nil, err
+			}
+			ids = append(ids, id)
+		}
+		return ids, rows.Err()
 	}
 	keys := make([]any, 0, len(finance.DefaultPinnedKeys))
 	for _, k := range finance.DefaultPinnedKeys {
 		keys = append(keys, k)
 	}
-	rows, err = s.DB.QueryContext(ctx, `SELECT id, COALESCE(builtin_key, '') FROM finance_categories
+	rows, err := s.DB.QueryContext(ctx, `SELECT id, COALESCE(builtin_key, '') FROM finance_categories
 		WHERE deleted_at IS NULL AND is_disabled = 0 AND builtin_key IN (`+
 		strings.TrimSuffix(strings.Repeat("?,", len(keys)), ",")+`)`, keys...)
 	if err != nil {

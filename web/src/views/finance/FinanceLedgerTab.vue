@@ -11,6 +11,7 @@ import { entryLabel, settleLabel, showFinanceError } from './shared';
 const props = defineProps<{
   meta: FinanceMeta | null;
   refreshKey: number;
+  highlightEntryId?: number | null;
   initialFilters?: { tag?: string; keyword?: string; from?: string; to?: string; festival?: string };
 }>();
 const emit = defineEmits<{ openEntry: [id: number]; create: [] }>();
@@ -129,7 +130,7 @@ watch(() => props.refreshKey, () => {
     </div>
 
     <div v-if="entries.length" class="fin-list">
-      <button v-for="e in entries" :key="e.id" type="button" class="fin-row" @click="emit('openEntry', e.id)">
+      <button v-for="e in entries" :key="e.id" type="button" class="fin-row" :class="{ 'is-highlight': e.id === props.highlightEntryId }" @click="emit('openEntry', e.id)">
         <span class="fin-row__date">
           <strong>{{ e.entryDate.slice(5) }}</strong>
           <small>{{ e.entryTime || '' }}</small>

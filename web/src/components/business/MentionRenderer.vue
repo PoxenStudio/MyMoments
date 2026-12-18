@@ -218,7 +218,7 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocumentClick));
 }
 
 .mention-card__type {
-  font-size: 11px;
+  font-size: var(--at-text-micro);
   color: var(--at-color-muted);
 }
 

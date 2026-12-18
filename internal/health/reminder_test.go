@@ -6,6 +6,25 @@ import (
 	"unicode/utf8"
 )
 
+func TestReminderAbnormalItemsSkipsUnjudged(t *testing.T) {
+	cfg := &Config{Metrics: []Metric{
+		{ID: 1, Key: MetricHeight, Scope: ScopeBuiltin, Name: "身高", Unit: "cm", Decimals: 1, Enabled: true},
+		{ID: 3, Key: MetricVision, Scope: ScopeBuiltin, Name: "视力", Decimals: 1, Enabled: true},
+	}}
+	values := []ReminderValueInput{
+		{MetricKey: MetricHeight, Value: 170 * Scale},
+		{MetricKey: MetricVision, Value: 4 * Scale},
+	}
+	assessments := map[string]Assessment{
+		MetricHeight: {MetricKey: MetricHeight, ValueValid: true, Level: LevelUnjudged, UnjudgedReason: UnjudgedNoRule},
+		MetricVision: {MetricKey: MetricVision, ValueValid: true, Level: LevelRecheck, Direction: DirectionLow},
+	}
+	items := ReminderAbnormalItems(cfg, values, assessments)
+	if len(items) != 1 || items[0].MetricKey != MetricVision {
+		t.Fatalf("items = %+v", items)
+	}
+}
+
 func TestFormatReminderSummary_BMIAndLimit(t *testing.T) {
 	items := []ReminderItem{
 		{MetricName: "体重", Value: "30.8", Unit: "kg", BMI: "22.0", Level: LevelAttention, Direction: DirectionHigh},

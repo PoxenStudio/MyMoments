@@ -145,7 +145,7 @@ function toggle(): void {
   flex: none;
   align-self: stretch;
   width: 8px;
-  border-radius: 2px;
+  border-radius: var(--at-radius-xs);
 }
 
 .task__title {
@@ -205,7 +205,7 @@ function toggle(): void {
   border-radius: 50%;
   background: var(--at-bg-surface-strong);
   border: 2px solid var(--at-bg-surface);
-  font-size: 10px;
+  font-size: var(--at-text-micro);
   color: var(--at-color-muted);
 }
 

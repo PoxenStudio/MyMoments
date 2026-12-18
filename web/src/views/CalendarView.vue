@@ -533,21 +533,28 @@ function pillLabel(entry: DayEntry): string {
         </AppEmptyState>
       </div>
       <div v-else class="day__list">
-        <button
-          v-for="entry in cellEntries(anchor)"
-          :key="entry.key"
-          type="button"
-          class="entry is-large"
-          :class="`is-${entry.kind}`"
-          :style="{ '--entry-color': entry.color }"
-          @click="entryClick(entry)"
-        >
-          <span class="entry__time">{{ entry.time }}</span>
-          <span class="entry__title">{{ entry.title }}</span>
-          <span v-if="entry.task" class="entry__check" aria-hidden="true" @click.stop="completeTask(entry.task)">
-            <AppIcon name="check" :size="15" />
-          </span>
-        </button>
+        <div v-for="entry in cellEntries(anchor)" :key="entry.key" class="entry-wrap">
+          <button
+            type="button"
+            class="entry is-large"
+            :class="`is-${entry.kind}`"
+            :style="{ '--entry-color': entry.color }"
+            @click="entryClick(entry)"
+          >
+            <span class="entry__time">{{ entry.time }}</span>
+            <span class="entry__title">{{ entry.title }}</span>
+          </button>
+          <button
+            v-if="entry.task"
+            type="button"
+            class="entry__check"
+            :aria-label="`完成待办：${entry.title}`"
+            :title="`完成待办：${entry.title}`"
+            @click="entry.task && completeTask(entry.task)"
+          >
+            <AppIcon name="check" :size="18" />
+          </button>
+        </div>
       </div>
     </section>
 
@@ -560,21 +567,28 @@ function pillLabel(entry: DayEntry): string {
         </div>
         <p v-if="!day.entries.length" class="agenda__empty">今天暂无安排</p>
         <div v-else class="agenda__list">
-          <button
-            v-for="entry in day.entries"
-            :key="entry.key"
-            type="button"
-            class="entry is-large"
-            :class="`is-${entry.kind}`"
-            :style="{ '--entry-color': entry.color }"
-            @click="entryClick(entry)"
-          >
-            <span class="entry__time">{{ entry.time }}</span>
-            <span class="entry__title">{{ entry.title }}</span>
-            <span v-if="entry.task" class="entry__check" aria-hidden="true" @click.stop="completeTask(entry.task)">
-              <AppIcon name="check" :size="15" />
-            </span>
-          </button>
+          <div v-for="entry in day.entries" :key="entry.key" class="entry-wrap">
+            <button
+              type="button"
+              class="entry is-large"
+              :class="`is-${entry.kind}`"
+              :style="{ '--entry-color': entry.color }"
+              @click="entryClick(entry)"
+            >
+              <span class="entry__time">{{ entry.time }}</span>
+              <span class="entry__title">{{ entry.title }}</span>
+            </button>
+            <button
+              v-if="entry.task"
+              type="button"
+              class="entry__check"
+              :aria-label="`完成待办：${entry.title}`"
+              :title="`完成待办：${entry.title}`"
+              @click="entry.task && completeTask(entry.task)"
+            >
+              <AppIcon name="check" :size="18" />
+            </button>
+          </div>
         </div>
       </div>
     </section>
@@ -593,21 +607,28 @@ function pillLabel(entry: DayEntry): string {
       </div>
       <p v-if="!selectedEntries.length" class="day-panel__hint">这一天还没有安排。{{ emptyDescription }}</p>
       <div v-else class="day-panel__list">
-        <button
-          v-for="entry in selectedEntries"
-          :key="entry.key"
-          type="button"
-          class="entry is-large"
-          :class="`is-${entry.kind}`"
-          :style="{ '--entry-color': entry.color }"
-          @click="entryClick(entry)"
-        >
-          <span class="entry__time">{{ entry.time }}</span>
-          <span class="entry__title">{{ entry.title }}</span>
-          <span v-if="entry.task" class="entry__check" aria-hidden="true" @click.stop="completeTask(entry.task)">
-            <AppIcon name="check" :size="15" />
-          </span>
-        </button>
+        <div v-for="entry in selectedEntries" :key="entry.key" class="entry-wrap">
+          <button
+            type="button"
+            class="entry is-large"
+            :class="`is-${entry.kind}`"
+            :style="{ '--entry-color': entry.color }"
+            @click="entryClick(entry)"
+          >
+            <span class="entry__time">{{ entry.time }}</span>
+            <span class="entry__title">{{ entry.title }}</span>
+          </button>
+          <button
+            v-if="entry.task"
+            type="button"
+            class="entry__check"
+            :aria-label="`完成待办：${entry.title}`"
+            :title="`完成待办：${entry.title}`"
+            @click="entry.task && completeTask(entry.task)"
+          >
+            <AppIcon name="check" :size="18" />
+          </button>
+        </div>
       </div>
     </section>
 
@@ -750,7 +771,7 @@ function pillLabel(entry: DayEntry): string {
 .layer__dot.is-birthday { color: var(--at-color-warning); }
 
 .layer__count {
-  font-size: 11px;
+  font-size: var(--at-text-micro);
   font-variant-numeric: tabular-nums;
   color: var(--at-color-muted);
 }
@@ -859,8 +880,8 @@ function pillLabel(entry: DayEntry): string {
   min-width: 16px;
   height: 16px;
   padding: 0 4px;
-  border-radius: 5px;
-  font-size: 10px;
+  border-radius: var(--at-radius-sm);
+  font-size: var(--at-text-micro);
   line-height: 1;
   background: var(--at-bg-canvas-soft);
   color: var(--at-color-muted);
@@ -895,7 +916,7 @@ function pillLabel(entry: DayEntry): string {
   align-items: center;
   gap: 5px;
   min-width: 0;
-  font-size: 11px;
+  font-size: var(--at-text-micro);
   color: var(--at-text-secondary);
 }
 
@@ -914,7 +935,7 @@ function pillLabel(entry: DayEntry): string {
 }
 
 .cell__more {
-  font-size: 11px;
+  font-size: var(--at-text-micro);
   color: var(--at-color-muted);
   padding-left: 10px;
 }
@@ -983,14 +1004,23 @@ function pillLabel(entry: DayEntry): string {
   min-height: var(--at-touch-min);
 }
 
+.entry-wrap {
+  display: flex;
+  align-items: center;
+  gap: var(--at-space-2);
+}
+
+.entry-wrap .entry {
+  flex: 1;
+  min-width: 0;
+}
+
 .entry.is-large::before {
   content: '';
-  position: absolute;
-  left: 0;
-  top: 10px;
-  bottom: 10px;
-  width: 3px;
-  border-radius: var(--at-radius-pill);
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
   background: var(--entry-color);
 }
 
@@ -1018,13 +1048,16 @@ function pillLabel(entry: DayEntry): string {
 
 .entry__check {
   flex: none;
-  width: 26px;
-  height: 26px;
+  width: var(--at-touch-min);
+  height: var(--at-touch-min);
   display: grid;
   place-items: center;
+  padding: 0;
   border: 1.5px solid var(--at-color-hairline-strong);
   border-radius: 50%;
+  background: transparent;
   color: var(--at-color-muted);
+  cursor: pointer;
 }
 
 .entry__check:hover {
@@ -1081,7 +1114,7 @@ function pillLabel(entry: DayEntry): string {
 .week__add {
   margin-top: auto;
   padding: var(--at-space-2);
-  font-size: 11px;
+  font-size: var(--at-text-micro);
   color: var(--at-color-muted-soft);
   text-align: left;
 }
@@ -1143,7 +1176,7 @@ function pillLabel(entry: DayEntry): string {
   border-radius: var(--at-radius-pill);
   background: var(--at-color-brand-soft);
   color: var(--at-color-brand);
-  font-size: 11px;
+  font-size: var(--at-text-micro);
 }
 
 .agenda__empty {
@@ -1239,10 +1272,10 @@ function pillLabel(entry: DayEntry): string {
 
   .cell__badge {
     order: 1;
-    min-width: 13px;
-    height: 14px;
-    padding: 0 2px;
-    font-size: 9px;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 3px;
+    font-size: var(--at-text-micro);
   }
 
   .cell__lunar {

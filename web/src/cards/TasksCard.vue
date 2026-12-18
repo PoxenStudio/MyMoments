@@ -162,18 +162,18 @@ async function complete(task: Task): Promise<void> {
   flex: none;
   padding: 0 6px;
   border-radius: var(--at-radius-pill);
-  font-size: 11px;
+  font-size: var(--at-text-micro);
   line-height: 16px;
   white-space: nowrap;
 }
 
 .tasks__assignee.is-self {
-  background: #dc2626;
-  color: #fff;
+  background: var(--at-color-danger);
+  color: var(--at-text-on-primary);
 }
 
 .tasks__assignee.is-other {
-  background: #166534;
-  color: #fff;
+  background: var(--at-color-success);
+  color: var(--at-text-on-primary);
 }
 </style>

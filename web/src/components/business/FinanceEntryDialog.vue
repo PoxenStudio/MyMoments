@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import AppButton from '@/components/base/AppButton.vue';
 import AppDialog from '@/components/base/AppDialog.vue';
 import { ApiError } from '@/api/client';
@@ -27,6 +27,8 @@ const props = defineProps<{
   presetObject?: { type: 'user' | 'contact'; id: number; name: string };
   presetBookType?: 'personal' | 'family';
   presetPaymentMethod?: string;
+  presetCategoryId?: number | null;
+  presetDirection?: string;
 }>();
 
 const emit = defineEmits<{
@@ -131,6 +133,8 @@ function resetFromEntry(): void {
   }
   domain.value = props.presetDomain ?? 'family';
   direction.value = props.presetDomain === 'loan' ? 'borrow' : props.presetDomain === 'favor' ? 'favor_in' : 'expense';
+  recentCategoryIds.value = readRecentCategoryIds();
+  showAllPinned.value = false;
   const lastBook = readLocal(lastBookKey());
   bookType.value = props.presetDomain && props.presetDomain !== 'family'
     ? 'family'
@@ -161,7 +165,26 @@ function resetFromEntry(): void {
 watch(() => props.modelValue, (open) => {
   if (open) {
     resetFromEntry();
-    if (!props.entry) void searchObjects();
+    if (!props.entry) {
+      void searchObjects();
+      const wantCategory = props.presetCategoryId;
+      const wantDirection = props.presetDirection;
+      if (wantCategory || wantDirection) {
+        void nextTick(() => {
+          if (!props.modelValue || props.entry) return;
+          if (wantDirection && directionOptions().some((o) => o.key === wantDirection)) {
+            direction.value = wantDirection;
+          }
+          if (wantCategory) {
+            const cat = flatCategories.value.find((c) => c.id === wantCategory && !c.isDisabled);
+            if (cat && (cat.appliesTo === 'expense' || cat.appliesTo === 'income' || cat.appliesTo === 'transfer')) {
+              direction.value = cat.appliesTo;
+              categoryId.value = cat.id;
+            }
+          }
+        });
+      }
+    }
   }
 });
 
@@ -330,6 +353,7 @@ async function submit(): Promise<void> {
     const book = payload.bookType === 'family' ? 'family' : 'personal';
     writeLocal(lastBookKey(), book);
     writeLocal(lastPaymentKey(), payload.paymentMethod ?? '');
+    if (payload.categoryId) recordRecentCategory(payload.categoryId);
     emit('repeat', { bookType: book, paymentMethod: payload.paymentMethod ?? '', date: entryDate.value });
     if (res.todoFailures.length > 0) {
       toast.push('账目已保存，部分家人待办创建失败，可在详情中重试', 'neutral');
@@ -373,12 +397,17 @@ const quickWant = computed(() => {
   return '';
 });
 
+const recentCategoryIds = ref<number[]>([]);
+
 const pinnedCategories = computed<FinanceCategory[]>(() => {
-  const pool = flatCategories.value.filter((c) => (quickWant.value ? c.appliesTo === quickWant.value : true));
+  const pool = flatCategories.value.filter((c) => !c.isDisabled && (quickWant.value ? c.appliesTo === quickWant.value : true));
   const byId = new Map(pool.map((c) => [c.id, c]));
-  const ids = props.meta?.pinnedCategoryIds ?? [];
-  if (ids.length) return ids.map((id) => byId.get(id)).filter((c): c is FinanceCategory => Boolean(c));
-  return pool.filter((c) => c.pinned);
+  const pinnedIds = props.meta?.pinnedCategoryIds ?? pool.filter((c) => c.pinned).map((c) => c.id);
+  const ordered: number[] = [];
+  for (const id of [...recentCategoryIds.value, ...pinnedIds]) {
+    if (byId.has(id) && !ordered.includes(id)) ordered.push(id);
+  }
+  return ordered.map((id) => byId.get(id) as FinanceCategory);
 });
 
 const showAllPinned = ref(false);
@@ -390,6 +419,30 @@ function lastBookKey(): string {
 
 function lastPaymentKey(): string {
   return `finance.lastPaymentMethod.${auth.user?.id ?? 0}`;
+}
+
+function recentCategoryKey(): string {
+  return `finance.recentCategoryIds.${auth.user?.id ?? 0}`;
+}
+
+function readRecentCategoryIds(): number[] {
+  try {
+    const parsed = JSON.parse(readLocal(recentCategoryKey()) || '[]') as unknown[];
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((v): v is number => typeof v === 'number' && Number.isInteger(v) && v > 0).slice(0, 5);
+  } catch {
+    return [];
+  }
+}
+
+function recordRecentCategory(id: number): void {
+  const next = [id, ...recentCategoryIds.value.filter((x) => x !== id)].slice(0, 5);
+  recentCategoryIds.value = next;
+  try {
+    localStorage.setItem(recentCategoryKey(), JSON.stringify(next));
+  } catch {
+    // 本地存储不可用时忽略，仅影响下次排序
+  }
 }
 
 function readLocal(key: string): string {
@@ -412,10 +465,10 @@ function writeLocal(key: string, value: string): void {
 <template>
   <AppDialog :model-value="modelValue" :title="isEdit ? '编辑账目' : '记一笔'" size="md" @update:model-value="emit('update:modelValue', $event)">
     <form class="fin-form" @submit.prevent="submit">
-      <div v-if="!isEdit" class="fin-form__seg" role="tablist" aria-label="记账类别">
-        <button type="button" :class="{ 'is-active': domain === 'family' }" @click="domain = 'family'">家庭</button>
-        <button type="button" :class="{ 'is-active': domain === 'loan' }" @click="domain = 'loan'">借还</button>
-        <button type="button" :class="{ 'is-active': domain === 'favor' }" @click="domain = 'favor'">人情往来</button>
+      <div v-if="!isEdit" class="fin-form__seg" role="group" aria-label="记账类别">
+        <button type="button" :aria-pressed="domain === 'family'" :class="{ 'is-active': domain === 'family' }" @click="domain = 'family'">家庭</button>
+        <button type="button" :aria-pressed="domain === 'loan'" :class="{ 'is-active': domain === 'loan' }" @click="domain = 'loan'">借还</button>
+        <button type="button" :aria-pressed="domain === 'favor'" :class="{ 'is-active': domain === 'favor' }" @click="domain = 'favor'">人情往来</button>
       </div>
 
       <div class="fin-form__row">
@@ -496,7 +549,7 @@ function writeLocal(key: string, value: string): void {
         </div>
         <template v-else>
           <div class="fin-form__search">
-            <input v-model="objectQuery" type="search" placeholder="搜索成员或联系人" @keyup.enter.prevent="searchObjects" />
+            <input v-model="objectQuery" type="search" aria-label="搜索成员或联系人" placeholder="搜索成员或联系人" @keyup.enter.prevent="searchObjects" />
             <AppButton variant="outline" size="sm" type="button" @click="searchObjects">搜索</AppButton>
           </div>
           <div class="fin-form__objects">
@@ -595,7 +648,7 @@ function writeLocal(key: string, value: string): void {
             {{ m.displayName }}
           </button>
         </div>
-        <input v-if="todoMembers.length > 0" v-model="todoTitle" class="fin-form__mt" maxlength="60" placeholder="自定义待办标题（选填）" />
+        <input v-if="todoMembers.length > 0" v-model="todoTitle" class="fin-form__mt" maxlength="60" aria-label="自定义待办标题（选填）" placeholder="自定义待办标题（选填）" />
         <small v-if="fieldErrors.todoMembers" class="fin-form__err">{{ fieldErrors.todoMembers }}</small>
       </div>
 
@@ -603,7 +656,7 @@ function writeLocal(key: string, value: string): void {
         <span class="fin-form__label">存入存钱目标（选填，合计不超过收入）</span>
         <div v-for="g in ownGoals" :key="g.id" class="fin-form__alloc">
           <span>{{ g.name }} <small>（目标 {{ formatYuan(g.targetCents) }}）</small></span>
-          <input v-model="allocs[g.id]" inputmode="decimal" placeholder="0.00" />
+          <input v-model="allocs[g.id]" inputmode="decimal" :aria-label="`${g.name}存入金额`" placeholder="0.00" />
         </div>
         <small class="fin-form__hint">本次存入合计：{{ formatYuan(allocTotal) }}</small>
         <small v-if="fieldErrors.savingsAllocations" class="fin-form__err">{{ fieldErrors.savingsAllocations }}</small>
@@ -625,30 +678,42 @@ function writeLocal(key: string, value: string): void {
 </template>
 
 <style scoped>
-.fin-form { display: flex; flex-direction: column; gap: 12px; max-height: 72vh; overflow-y: auto; padding-right: 4px; }
-.fin-form__seg { display: inline-flex; gap: 4px; padding: 4px; border-radius: 10px; background: var(--at-bg-canvas-soft); align-self: flex-start; }
-.fin-form__seg button { border: 0; background: transparent; padding: 6px 12px; border-radius: 8px; cursor: pointer; color: inherit; }
-.fin-form__seg button.is-active { background: var(--at-bg-surface); box-shadow: 0 1px 2px rgba(0,0,0,.12); font-weight: 600; }
-.fin-form__row { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
-.fin-form__field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--at-color-muted); }
-.fin-form__field input, .fin-form__field select, .fin-form__field textarea { padding: 8px 10px; border-radius: 8px; border: 1px solid var(--at-color-hairline); background: var(--at-bg-surface); color: var(--at-color-ink); font-size: 14px; }
-.fin-form__label { font-size: 13px; color: var(--at-color-muted); display: block; margin-bottom: 4px; }
-.fin-form__quick { display: flex; flex-direction: column; gap: 4px; }
-.fin-form__object, .fin-form__block { display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 10px; background: var(--at-bg-canvas-soft); }
-.fin-form__search { display: flex; gap: 6px; }
-.fin-form__search input { flex: 1; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--at-color-hairline); background: var(--at-bg-surface); color: inherit; }
-.fin-form__objects { display: flex; flex-wrap: wrap; gap: 6px; max-height: 140px; overflow-y: auto; }
-.fin-form__obj { border: 1px solid var(--at-color-hairline); background: var(--at-bg-surface); color: inherit; border-radius: 999px; padding: 6px 10px; cursor: pointer; font-size: 13px; }
-.fin-form__picked { font-size: 13px; display: flex; align-items: center; gap: 8px; }
-.fin-form__clear { border: 0; background: transparent; color: var(--at-color-primary); cursor: pointer; padding: 0; }
-.fin-form__chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.fin-form__chip { border: 1px solid var(--at-color-hairline); background: var(--at-bg-surface); color: inherit; border-radius: 999px; padding: 6px 12px; cursor: pointer; font-size: 13px; }
-.fin-form__chip.is-active { border-color: var(--at-color-primary); color: var(--at-color-primary); }
-.fin-form__mt { padding: 8px 10px; border-radius: 8px; border: 1px solid var(--at-color-hairline); background: var(--at-bg-surface); color: inherit; }
-.fin-form__alloc { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; }
-.fin-form__alloc input { width: 110px; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--at-color-hairline); background: var(--at-bg-surface); color: inherit; }
-.fin-form__check { display: flex; align-items: center; gap: 6px; font-size: 13px; }
-.fin-form__hint { font-size: 12px; color: var(--at-color-muted); }
-.fin-form__err { color: var(--at-color-danger); font-size: 12px; margin: 0; }
-.fin-form__actions { display: flex; justify-content: flex-end; gap: 8px; padding-top: 4px; }
+.fin-form { display: flex; flex-direction: column; gap: var(--at-space-3); max-height: 72vh; overflow-y: auto; padding-right: var(--at-space-1); }
+.fin-form__seg { display: inline-flex; gap: var(--at-space-1); padding: var(--at-space-1); border-radius: var(--at-radius-lg); background: var(--at-bg-canvas-soft); align-self: flex-start; }
+.fin-form__seg button { min-height: var(--at-touch-min); border: 0; background: transparent; padding: 0 var(--at-space-4); border-radius: var(--at-radius-md); cursor: pointer; color: var(--at-color-muted); font-size: var(--at-text-caption); }
+.fin-form__seg button.is-active { background: var(--at-bg-surface); color: var(--at-color-ink); box-shadow: var(--at-shadow-xs); font-weight: 500; }
+.fin-form__row { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: var(--at-space-3); }
+.fin-form__field { display: flex; flex-direction: column; gap: var(--at-space-1); font-size: var(--at-text-caption); color: var(--at-color-muted); }
+.fin-form__field input, .fin-form__field select, .fin-form__field textarea, .fin-form__search input, .fin-form__mt, .fin-form__alloc input {
+  min-height: var(--at-touch-min);
+  padding: 0 var(--at-space-4);
+  border-radius: var(--at-radius-md);
+  border: 1px solid var(--at-color-hairline-strong);
+  background: var(--at-bg-surface);
+  color: var(--at-text-primary);
+  font-size: var(--at-text-body-sm);
+  transition: border-color var(--at-duration-fast) var(--at-ease), box-shadow var(--at-duration-fast) var(--at-ease);
+}
+.fin-form__field textarea { padding: var(--at-space-3) var(--at-space-4); }
+.fin-form__field input:focus, .fin-form__field select:focus, .fin-form__field textarea:focus, .fin-form__search input:focus, .fin-form__mt:focus, .fin-form__alloc input:focus {
+  outline: none;
+  border-color: var(--at-color-ink);
+  box-shadow: 0 0 0 1px var(--at-color-ink);
+}
+.fin-form__label { font-size: var(--at-text-caption); color: var(--at-color-muted); display: block; margin-bottom: var(--at-space-1); }
+.fin-form__quick { display: flex; flex-direction: column; gap: var(--at-space-1); }
+.fin-form__object, .fin-form__block { display: flex; flex-direction: column; gap: var(--at-space-2); padding: var(--at-space-3); border-radius: var(--at-radius-lg); background: var(--at-bg-canvas-soft); }
+.fin-form__search { display: flex; gap: var(--at-space-2); }
+.fin-form__search input { flex: 1; }
+.fin-form__objects { display: flex; flex-wrap: wrap; gap: var(--at-space-2); max-height: 180px; overflow-y: auto; }
+.fin-form__obj { min-height: var(--at-touch-min); border: 1px solid var(--at-color-hairline); background: var(--at-bg-surface); color: inherit; border-radius: var(--at-radius-pill); padding: 0 var(--at-space-3); cursor: pointer; font-size: var(--at-text-caption); }
+.fin-form__picked { font-size: var(--at-text-caption); display: flex; align-items: center; flex-wrap: wrap; gap: var(--at-space-2); }
+.fin-form__clear { display: inline-flex; align-items: center; justify-content: center; min-height: var(--at-touch-min); min-width: var(--at-touch-min); border: 0; background: transparent; color: var(--at-color-primary); cursor: pointer; padding: 0 var(--at-space-2); border-radius: var(--at-radius-xs); font-size: var(--at-text-caption); }
+.fin-form__mt { width: 100%; }
+.fin-form__alloc { display: flex; justify-content: space-between; align-items: center; gap: var(--at-space-2); font-size: var(--at-text-caption); flex-wrap: wrap; }
+.fin-form__alloc input { width: 110px; }
+.fin-form__check { display: flex; align-items: center; gap: var(--at-space-2); min-height: var(--at-touch-min); font-size: var(--at-text-caption); }
+.fin-form__hint { font-size: var(--at-text-micro); color: var(--at-color-muted); }
+.fin-form__err { color: var(--at-color-danger); font-size: var(--at-text-micro); margin: 0; }
+.fin-form__actions { display: flex; justify-content: flex-end; gap: var(--at-space-2); padding-top: var(--at-space-1); }
 </style>

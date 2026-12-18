@@ -566,10 +566,15 @@ async function remove(): Promise<void> {
       <div class="checkin__fields">
         <div v-for="field in orderFields" :key="field.metricKey" class="checkin__field">
           <div class="checkin__field-label">
-            <span>{{ field.name }}<span v-if="field.unit" class="checkin__unit">{{ field.unit }}</span></span>
+            <label
+              v-if="field.inputShape !== 'dual'"
+              :for="`checkin-field-${field.metricKey}`"
+              class="checkin__field-name"
+            >{{ field.name }}<span v-if="field.unit" class="checkin__unit">{{ field.unit }}</span></label>
+            <span v-else class="checkin__field-name">{{ field.name }}<span v-if="field.unit" class="checkin__unit">{{ field.unit }}</span></span>
             <div v-if="field.metricKey === 'weight'" class="checkin__unit-toggle" role="group" aria-label="体重单位">
-              <button type="button" :class="{ 'is-active': weightUnit === 'kg' }" @click="switchWeightUnit('kg')">kg</button>
-              <button type="button" :class="{ 'is-active': weightUnit === 'jin' }" @click="switchWeightUnit('jin')">斤</button>
+              <button type="button" :aria-pressed="weightUnit === 'kg'" :class="{ 'is-active': weightUnit === 'kg' }" @click="switchWeightUnit('kg')">kg</button>
+              <button type="button" :aria-pressed="weightUnit === 'jin'" :class="{ 'is-active': weightUnit === 'jin' }" @click="switchWeightUnit('jin')">斤</button>
             </div>
           </div>
           <div v-if="field.inputShape === 'dual'" class="checkin__dual">
@@ -577,6 +582,7 @@ async function remove(): Promise<void> {
               :model-value="field.value"
               inputmode="decimal"
               placeholder="收缩压"
+              :aria-label="`${field.name}收缩压`"
               :invalid="!!fieldError(field, 'value')"
               @update:model-value="setInputValue(field, $event)"
             />
@@ -585,12 +591,14 @@ async function remove(): Promise<void> {
               :model-value="field.secondary"
               inputmode="decimal"
               placeholder="舒张压"
+              :aria-label="`${field.name}舒张压`"
               :invalid="!!fieldError(field, 'secondary')"
               @update:model-value="setSecondary(field, $event)"
             />
           </div>
           <div v-else class="checkin__single">
             <AppInput
+              :id="`checkin-field-${field.metricKey}`"
               :model-value="inputValue(field)"
               inputmode="decimal"
               :placeholder="placeholderFor(field)"
@@ -601,7 +609,7 @@ async function remove(): Promise<void> {
               v-if="field.inputShape === 'typed_single'"
               :model-value="field.subtype"
               :options="subtypeOptions(field)"
-              aria-label="测量条件"
+              :aria-label="`${field.name}测量条件`"
               @update:model-value="setSubtype(field, $event)"
             />
           </div>
@@ -716,13 +724,15 @@ async function remove(): Promise<void> {
 
 .checkin__unit-toggle {
   display: inline-flex;
-  padding: 2px;
+  padding: var(--at-space-1);
   border-radius: var(--at-radius-pill);
   background: var(--at-bg-surface-strong);
 }
 
 .checkin__unit-toggle button {
-  padding: 2px 10px;
+  min-width: var(--at-touch-min);
+  min-height: 36px;
+  padding: var(--at-space-1) var(--at-space-3);
   border-radius: var(--at-radius-pill);
   font-size: var(--at-text-micro);
   color: var(--at-color-muted);
@@ -731,7 +741,7 @@ async function remove(): Promise<void> {
 .checkin__unit-toggle button.is-active {
   background: var(--at-bg-surface);
   color: var(--at-color-ink);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 6%);
+  box-shadow: var(--at-shadow-xs);
 }
 
 .checkin__single {

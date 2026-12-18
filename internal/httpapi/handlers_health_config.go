@@ -617,6 +617,9 @@ func (s *Server) handleHealthCustomMetricPatch(w http.ResponseWriter, r *http.Re
 		return
 	}
 	if err := s.store.UpdateHealthMetric(r.Context(), id, input, actor.ID); err != nil {
+		if errors.Is(err, store.ErrHealthUnitLocked) {
+			slog.Warn("health.metric.unit_locked_rejected", "actor_id", actor.ID, "metric_id", id, "reason", "has_history_values")
+		}
 		writeError(w, healthConfigError(err))
 		return
 	}
@@ -631,6 +634,9 @@ func (s *Server) handleHealthCustomMetricDelete(w http.ResponseWriter, r *http.R
 		return
 	}
 	if err := s.store.DeleteHealthMetric(r.Context(), id, actor.ID); err != nil {
+		if errors.Is(err, store.ErrHealthMetricInUse) {
+			slog.Warn("health.metric_delete_rejected", "actor_id", actor.ID, "metric_id", id, "reason", "has_history_values")
+		}
 		writeError(w, healthConfigError(err))
 		return
 	}

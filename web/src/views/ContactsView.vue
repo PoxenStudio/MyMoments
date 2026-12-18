@@ -402,7 +402,7 @@ onMounted(async () => {
   gap: var(--at-space-2);
 }
 .contact__tag {
-  font-size: 12px;
+  font-size: var(--at-text-micro);
   color: var(--at-color-primary);
   background: color-mix(in srgb, var(--at-color-primary) 10%, transparent);
   border-radius: var(--at-radius-pill);

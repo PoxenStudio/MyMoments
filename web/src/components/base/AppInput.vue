@@ -92,7 +92,7 @@ const value = computed({
 
 @media (max-width: 639px) {
   .at-input {
-    font-size: 16px;
+    font-size: var(--at-text-body);
   }
 }
 </style>

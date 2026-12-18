@@ -91,7 +91,7 @@ const emit = defineEmits<{ 'update:modelValue': [value: boolean] }>();
 }
 
 .at-checkbox__desc {
-  font-size: 13px;
+  font-size: var(--at-text-micro);
   color: var(--at-color-muted);
 }
 </style>

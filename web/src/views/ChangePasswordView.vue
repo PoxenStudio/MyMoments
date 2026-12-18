@@ -96,7 +96,7 @@ async function submit(): Promise<void> {
   align-items: center;
   gap: 6px;
   color: var(--at-color-danger);
-  font-size: 13px;
+  font-size: var(--at-text-micro);
 }
 
 .change__actions {

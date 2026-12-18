@@ -14,7 +14,10 @@ import { useToastStore } from '@/stores/toast';
 import { entryLabel, periodLabel, settleLabel, showFinanceError } from './shared';
 
 const props = defineProps<{ meta: FinanceMeta | null; refreshKey: number }>();
-const emit = defineEmits<{ openEntry: [id: number]; create: [date?: string] }>();
+const emit = defineEmits<{
+  openEntry: [id: number];
+  create: [date?: string, presets?: { domain?: 'family' | 'loan' | 'favor'; direction?: string; categoryId?: number | null }];
+}>();
 
 const toast = useToastStore();
 
@@ -122,13 +125,26 @@ const calEmptyAfterFilter = computed(() => {
     && (calData.value.exchanges ?? []).length === 0;
 });
 
+const calExchangeByDate = computed(() => {
+  const map = new Map<string, { count: number; amountCents: number; loanCount: number; favorCount: number }>();
+  for (const e of calData.value?.exchanges ?? []) {
+    const item = map.get(e.entryDate) ?? { count: 0, amountCents: 0, loanCount: 0, favorCount: 0 };
+    item.count += 1;
+    item.amountCents += e.amountCents;
+    if (e.domain === 'loan') item.loanCount += 1;
+    else item.favorCount += 1;
+    map.set(e.entryDate, item);
+  }
+  return map;
+});
+
 const calGrid = computed(() => {
   if (!calData.value) return [];
   const [y, m] = calData.value.month.split('-').map(Number);
   const first = new Date(y, m - 1, 1);
   const startOffset = first.getDay();
   const dayMap = new Map(calData.value.days.map((d) => [d.date, d]));
-  const cells: { date: string; day: number; inMonth: boolean; expenseCents: number; incomeCents: number; count: number; savings: string[] }[] = [];
+  const cells: { date: string; day: number; inMonth: boolean; expenseCents: number; incomeCents: number; count: number; savings: string[]; exchanges: { count: number; amountCents: number; loanCount: number; favorCount: number } | null }[] = [];
   const start = new Date(y, m - 1, 1 - startOffset);
   for (let i = 0; i < 42; i += 1) {
     const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
@@ -139,11 +155,19 @@ const calGrid = computed(() => {
       date, day: d.getDate(), inMonth: d.getMonth() === m - 1,
       expenseCents: info?.expenseCents ?? 0, incomeCents: info?.incomeCents ?? 0, count: info?.count ?? 0,
       savings: [...new Set(markers)],
+      exchanges: calExchangeByDate.value.get(date) ?? null,
     });
     if (i >= 34 && d.getMonth() !== m - 1) break;
   }
   return cells;
 });
+
+function exchangeSummaryLabel(info: { count: number; amountCents: number; loanCount: number; favorCount: number }): string {
+  const parts: string[] = [];
+  if (info.loanCount > 0) parts.push(`借还 ${info.loanCount} 笔`);
+  if (info.favorCount > 0) parts.push(`人情往来 ${info.favorCount} 笔`);
+  return `${parts.join('、')}，合计 ${formatYuan(info.amountCents)}`;
+}
 
 function calQuery(): Record<string, string | number | undefined> {
   const domains = calFilter.domains.length ? calFilter.domains : ['family'];
@@ -200,7 +224,7 @@ function toggleDomain(key: DomainKey): void {
     calFilter.domains.push(key);
   }
   if (calFilter.direction && !directionOptions.value.some((o) => o.key === calFilter.direction)) calFilter.direction = '';
-  if (key !== 'family') {
+  if (!calFilter.domains.includes('family')) {
     calFilter.categoryIds = [];
     catPick.value = '';
   }
@@ -249,6 +273,23 @@ async function openCalDay(date: string): Promise<void> {
   } catch (err) {
     showFinanceError(toast, err, '当日明细加载失败');
   }
+}
+
+function createFromFilter(date: string): void {
+  const domains = calFilter.domains;
+  const singleDomain = domains.length === 1 ? domains[0] : undefined;
+  const presets: { domain?: 'family' | 'loan' | 'favor'; direction?: string; categoryId?: number | null } = {};
+  if (singleDomain) {
+    presets.domain = singleDomain;
+    const validDirections = singleDomain === 'loan'
+      ? ['borrow', 'return']
+      : singleDomain === 'favor'
+        ? ['favor_in', 'favor_return']
+        : ['expense', 'income', 'transfer'];
+    if (calFilter.direction && validDirections.includes(calFilter.direction)) presets.direction = calFilter.direction;
+    if (singleDomain === 'family' && calFilter.categoryIds.length === 1) presets.categoryId = calFilter.categoryIds[0];
+  }
+  emit('create', date, presets);
 }
 
 function shiftCalMonth(delta: number): void {
@@ -392,6 +433,16 @@ watch(calMonth, () => {
         <span class="fin-cal-day">{{ cell.day }}</span>
         <span v-if="cell.expenseCents > 0" class="fin-cal-exp">-{{ formatYuan(cell.expenseCents) }}</span>
         <span v-if="cell.incomeCents > 0" class="fin-cal-inc">+{{ formatYuan(cell.incomeCents) }}</span>
+        <span
+          v-if="cell.exchanges"
+          class="fin-cal-exch"
+          role="img"
+          :aria-label="'往来：' + exchangeSummaryLabel(cell.exchanges)"
+          :title="exchangeSummaryLabel(cell.exchanges)"
+        >
+          <span class="fin-cal-exch-dot" aria-hidden="true" />
+          <span class="fin-cal-exch-val">{{ formatYuan(cell.exchanges.amountCents) }}</span>
+        </span>
         <span v-if="cell.savings.length" class="fin-cal-dots" role="img" :aria-label="'存钱计划：' + cell.savings.join('、')" :title="cell.savings.join('、')">
           <span v-for="s in cell.savings.slice(0, 3)" :key="s" class="fin-cal-dot" />
         </span>
@@ -411,7 +462,7 @@ watch(calMonth, () => {
           <span class="fin-row__amount">{{ formatYuan(e.amountCents) }}</span>
         </button>
       </div>
-      <p v-else class="fin-empty-line">{{ calFilterActive ? '当天没有符合筛选条件的账目。' : '当天没有家庭账目。' }}</p>
+      <p v-if="!calDayData.entries.length && !(calDayData.exchanges?.length)" class="fin-empty-line">{{ calFilterActive ? '当天没有符合筛选条件的账目。' : '当天没有家庭账目。' }}</p>
       <div v-for="s in calDayData.savings" :key="s.periodKey" class="fin-hint">存钱：{{ s.goalName }} {{ s.periodKey }}（{{ periodLabel[s.status] ?? s.status }}，已存 {{ formatYuan(s.savedCents) }} / {{ formatYuan(s.targetCents) }}）</div>
       <div v-if="calDayData.exchanges?.length" class="fin-list">
         <div v-for="e in calDayData.exchanges" :key="e.id" class="fin-row fin-row--static">
@@ -419,10 +470,13 @@ watch(calMonth, () => {
             <span class="fin-row__title">{{ e.objectName }} · {{ e.domain === 'loan' ? '借还' : '人情往来' }} · {{ settleLabel(e) }}</span>
             <span class="fin-row__meta">{{ e.favorReason || e.note || '' }}</span>
           </span>
-          <span class="fin-row__amount">{{ formatYuan(e.amountCents) }}</span>
+          <span class="fin-row__amount fin-row__amount--exch">
+            <span class="fin-cal-exch-dot" aria-hidden="true" />
+            <span class="fin-cal-exch-val">{{ formatYuan(e.amountCents) }}</span>
+          </span>
         </div>
       </div>
-      <AppButton size="sm" type="button" @click="emit('create', calDayData.date)">在这天记一笔</AppButton>
+      <AppButton size="sm" type="button" @click="createFromFilter(calDayData.date)">在这天记一笔</AppButton>
     </div>
   </div>
 </template>

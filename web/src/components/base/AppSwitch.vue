@@ -50,11 +50,12 @@ const emit = defineEmits<{ 'update:modelValue': [value: boolean] }>();
 }
 
 .at-switch-row__desc {
-  font-size: 13px;
+  font-size: var(--at-text-micro);
   color: var(--at-color-muted);
 }
 
 .at-switch {
+  position: relative;
   flex: none;
   width: 46px;
   height: 28px;
@@ -62,6 +63,12 @@ const emit = defineEmits<{ 'update:modelValue': [value: boolean] }>();
   border-radius: var(--at-radius-pill);
   background: var(--at-color-hairline-strong);
   transition: background var(--at-duration-base) var(--at-ease);
+}
+
+.at-switch::after {
+  content: '';
+  position: absolute;
+  inset: -8px;
 }
 
 .at-switch.is-on {
@@ -74,7 +81,7 @@ const emit = defineEmits<{ 'update:modelValue': [value: boolean] }>();
   height: 22px;
   border-radius: 50%;
   background: var(--at-text-on-primary);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+  box-shadow: var(--at-shadow-xs);
   transition: transform var(--at-duration-base) var(--at-ease);
 }
 

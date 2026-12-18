@@ -671,13 +671,13 @@ async function submit(): Promise<void> {
 }
 
 .recur__hint {
-  font-size: 12px;
+  font-size: var(--at-text-micro);
   color: var(--at-color-muted);
   line-height: 1.6;
 }
 
 .more__notice {
-  font-size: 12px;
+  font-size: var(--at-text-micro);
   color: var(--at-color-muted);
   line-height: 1.6;
 }

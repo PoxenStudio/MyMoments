@@ -85,14 +85,25 @@ const classes = computed(() => [
 }
 
 .at-icon-btn--sm {
+  position: relative;
   width: 32px;
   height: 32px;
+}
+
+.at-icon-btn--sm::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
 }
 
 @media (pointer: coarse), (max-width: 767px) {
   .at-icon-btn--sm {
     width: var(--at-touch-min);
     height: var(--at-touch-min);
+  }
+
+  .at-icon-btn--sm::after {
+    content: none;
   }
 }
 </style>

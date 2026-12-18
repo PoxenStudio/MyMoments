@@ -373,9 +373,15 @@ async function confirmDelete(): Promise<void> {
           <ul class="checklist">
             <li v-for="(item, index) in form.items" :key="index" class="checklist__row">
               <label class="checklist__check">
-                <input v-model="item.checked" type="checkbox" />
+                <input v-model="item.checked" type="checkbox" :aria-label="`清单项 ${index + 1} 完成状态`" />
               </label>
-              <input v-model="item.text" class="checklist__input" placeholder="清单项" :maxlength="200" />
+              <input
+                v-model="item.text"
+                class="checklist__input"
+                placeholder="清单项"
+                :maxlength="200"
+                :aria-label="`清单项 ${index + 1} 内容`"
+              />
               <AppIconButton icon="close" label="移除清单项" size="sm" @click="removeItem(index)" />
             </li>
           </ul>
@@ -518,7 +524,7 @@ async function confirmDelete(): Promise<void> {
 }
 
 .note__category {
-  font-size: 11px;
+  font-size: var(--at-text-micro);
   letter-spacing: 0.4px;
   color: var(--at-color-muted);
   text-transform: uppercase;
@@ -573,7 +579,7 @@ async function confirmDelete(): Promise<void> {
   height: 14px;
   margin-top: 2px;
   border: 1px solid var(--at-color-hairline-strong);
-  border-radius: 3px;
+  border-radius: var(--at-radius-xs);
   background: var(--at-bg-surface);
 }
 
@@ -597,7 +603,7 @@ async function confirmDelete(): Promise<void> {
   align-items: center;
   gap: 6px;
   margin-top: var(--at-space-3);
-  font-size: 11px;
+  font-size: var(--at-text-micro);
   color: var(--at-color-muted);
 }
 
@@ -611,7 +617,7 @@ async function confirmDelete(): Promise<void> {
 
 .note__closed {
   flex: none;
-  font-size: 11px;
+  font-size: var(--at-text-micro);
   color: var(--at-color-muted);
   padding: 1px 8px;
   border: 1px solid var(--at-color-hairline);
@@ -620,7 +626,7 @@ async function confirmDelete(): Promise<void> {
 
 .note__memory {
   margin-top: var(--at-space-1);
-  font-size: 11px;
+  font-size: var(--at-text-micro);
   color: var(--at-color-muted);
 }
 

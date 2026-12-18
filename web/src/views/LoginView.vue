@@ -146,17 +146,17 @@ async function submit(): Promise<void> {
   display: flex;
   align-items: center;
   gap: 10px;
-  font-size: 24px;
+  font-size: var(--at-text-display-sm);
 }
 
 .auth__brand img {
-  border-radius: 10px;
+  border-radius: var(--at-radius-md);
 }
 
 .auth__quote {
   position: relative;
   z-index: 2;
-  font-size: clamp(40px, 4.6vw, 64px);
+  font-size: clamp(var(--at-text-display-lg), 4.6vw, var(--at-text-display-mega));
   line-height: 1.16;
   letter-spacing: -1px;
 }
@@ -207,7 +207,7 @@ async function submit(): Promise<void> {
 }
 
 .auth__title {
-  font-size: 40px;
+  font-size: var(--at-text-display-lg);
 }
 
 .auth__sub {
@@ -219,7 +219,7 @@ async function submit(): Promise<void> {
 
 .auth__last {
   color: var(--at-color-muted);
-  font-size: 13px;
+  font-size: var(--at-text-micro);
   margin-top: calc(var(--at-space-2) * -1);
 }
 
@@ -244,6 +244,12 @@ async function submit(): Promise<void> {
   color: var(--at-color-muted);
 }
 
+.auth__reveal::after {
+  content: '';
+  position: absolute;
+  inset: -5px;
+}
+
 .auth__reveal:hover {
   background: var(--at-bg-canvas-soft);
   color: var(--at-color-ink);
@@ -258,13 +264,13 @@ async function submit(): Promise<void> {
   border-radius: var(--at-radius-md);
   background: var(--at-color-danger-soft);
   color: var(--at-color-danger);
-  font-size: 13px;
+  font-size: var(--at-text-micro);
   line-height: 1.45;
 }
 
 .auth__help {
   color: var(--at-color-muted);
-  font-size: 13px;
+  font-size: var(--at-text-micro);
   text-align: center;
 }
 
@@ -282,7 +288,7 @@ async function submit(): Promise<void> {
   }
 
   .auth__title {
-    font-size: 34px;
+    font-size: var(--at-text-display-md);
   }
 }
 </style>

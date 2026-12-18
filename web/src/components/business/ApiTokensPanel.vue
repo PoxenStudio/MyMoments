@@ -461,7 +461,7 @@ onMounted(() => {
   padding: var(--at-space-3);
   border-radius: var(--at-radius-md);
   background: var(--at-bg-surface-strong);
-  font-size: 13px;
+  font-size: var(--at-text-micro);
   word-break: break-all;
   user-select: all;
 }

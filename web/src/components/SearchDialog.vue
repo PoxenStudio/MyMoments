@@ -192,7 +192,7 @@ function open(result: SearchResult): void {
 
 .search__type {
   flex: none;
-  font-size: 11px;
+  font-size: var(--at-text-micro);
   font-weight: 600;
   letter-spacing: 0.5px;
   padding: 2px 8px;
@@ -216,7 +216,7 @@ function open(result: SearchResult): void {
 }
 
 .search__summary {
-  font-size: 13px;
+  font-size: var(--at-text-micro);
   color: var(--at-color-muted);
   overflow: hidden;
   text-overflow: ellipsis;

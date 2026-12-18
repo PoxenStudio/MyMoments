@@ -284,7 +284,7 @@ defineExpose({
 }
 
 .mention__subtitle {
-  font-size: 11px;
+  font-size: var(--at-text-micro);
   color: var(--at-color-muted);
   padding: 1px 8px;
   border: 1px solid var(--at-color-hairline);
@@ -292,13 +292,13 @@ defineExpose({
 }
 
 .mention__picked {
-  font-size: 11px;
+  font-size: var(--at-text-micro);
   color: var(--at-color-muted);
 }
 
 @media (max-width: 639px) {
   .mention__input {
-    font-size: 16px;
+    font-size: var(--at-text-body);
   }
 }
 </style>

@@ -97,6 +97,7 @@
   --at-font-mono: 'SFMono-Regular', 'JetBrains Mono', Consolas, monospace;
 
   /* 字号 */
+  --at-text-display-mega: 64px;
   --at-text-display-xl: 48px;
   --at-text-display-lg: 36px;
   --at-text-display-md: 32px;
@@ -415,6 +416,7 @@ html[data-scheme='dark'] {
 
 @media (max-width: 639px) {
   :root {
+    --at-text-display-mega: 32px;
     --at-text-display-xl: 32px;
     --at-text-display-lg: 28px;
     --at-text-display-md: 26px;

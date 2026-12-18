@@ -160,7 +160,7 @@ flowchart LR
 | `GET/PATCH/DELETE /api/v1/finance/savings-goals/{id}` | 目标详情/编辑/删除 | 本人或管理员；编辑周期等字段需保持期次一致；删除按 §5 |
 | `GET /api/v1/finance/savings-goals/{id}/periods?year=` | 年度期次与达成记录 | 按目标可见性裁剪；他人只返回汇总与状态 |
 | `POST /api/v1/finance/savings-goals/{id}/manual-mark` | 手动标记本期已达成/未达成/清除标记 | 归属人、管理员；记录操作者与时间 |
-| `GET /api/v1/finance/calendar?month=YYYY-MM` | 日历月视图：每日收支汇总、预算行、个人存钱周期标记、筛选参数（`domain` 支持逗号多值、`direction`、`categoryIds` 多值、`memberId`+`memberBy`、`book`、`minAmountCents`/`maxAmountCents`、`keyword`、`includeExchanges`） | 登录；预算行不随筛选改变；往来记录默认不显示，勾选后返回 |
+| `GET /api/v1/finance/calendar?month=YYYY-MM` | 日历月视图：每日收支汇总（仅家庭域）、预算行、个人存钱周期标记、筛选参数（`domain` 支持逗号多值、`direction`、`categoryIds` 多值、`memberId`+`memberBy`、`book`、`minAmountCents`/`maxAmountCents`、`keyword`、`includeExchanges`） | 登录；预算行不随筛选改变；`domain` 不含 `family` 时家庭明细与汇总为空；`includeExchanges=1` 时往来仅返回 `domain` 选中的 `loan`/`favor` 子集，不混入家庭明细，且不受家庭专属 `categoryIds`/`festival` 过滤；筛选为单一记账类别/资金方向且归类仅一个时，「在这天记一笔」预填对应类别、方向与归类 |
 | `GET /api/v1/finance/calendar/day?date=YYYY-MM-DD` | 某日账目明细（应用同一筛选） | 登录；账目按可见性返回 |
 | `GET /api/v1/finance/stats` | 统计工具：卡片、按维度下钻、Top 10、成员贡献、标签视角、环比/同比、CSV 入口标记 | `scope=personal|household`；家庭汇总需 `canViewHouseholdFinance`；`memberId` 明细分只对管理员开放 |
 | `GET /api/v1/finance/entries/export.csv` | 导出当前筛选账目 CSV（仅家庭类别；可取消内部转账；默认不含借还/人情） | 按权限过滤；导出写审计；流式 UTF-8 BOM + CRLF |

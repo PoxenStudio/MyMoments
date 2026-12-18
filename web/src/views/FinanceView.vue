@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import AppButton from '@/components/base/AppButton.vue';
 import AppConfirmDialog from '@/components/base/AppConfirmDialog.vue';
@@ -63,6 +63,17 @@ const presetDomain = ref<'family' | 'loan' | 'favor' | undefined>();
 const presetObject = ref<{ type: 'user' | 'contact'; id: number; name: string } | undefined>();
 const presetBookType = ref<'personal' | 'family' | undefined>();
 const presetPaymentMethod = ref<string | undefined>();
+const presetCategoryId = ref<number | null>(null);
+const presetDirection = ref<string | undefined>();
+
+type CreatePreset = {
+  domain?: 'family' | 'loan' | 'favor';
+  direction?: string;
+  categoryId?: number | null;
+  object?: { type: 'user' | 'contact'; id: number; name: string };
+};
+const highlightEntryId = ref<number | null>(null);
+let highlightTimer: ReturnType<typeof setTimeout> | null = null;
 const lastCreate = ref<{ bookType: 'personal' | 'family'; paymentMethod: string; date: string } | null>(null);
 
 async function loadMeta(): Promise<void> {
@@ -82,13 +93,15 @@ async function loadGoals(): Promise<void> {
   }
 }
 
-function openCreate(date?: string): void {
+function openCreate(date?: string, presets?: CreatePreset): void {
   editingEntry.value = null;
   presetDate.value = date ?? meta.value?.today ?? '';
-  presetDomain.value = undefined;
-  presetObject.value = undefined;
+  presetDomain.value = presets?.domain;
+  presetDirection.value = presets?.direction;
+  presetObject.value = presets?.object;
   presetBookType.value = undefined;
   presetPaymentMethod.value = undefined;
+  presetCategoryId.value = presets?.categoryId ?? null;
   entryDialogOpen.value = true;
 }
 
@@ -97,22 +110,43 @@ function repeatCreate(): void {
   editingEntry.value = null;
   presetDate.value = lastCreate.value.date;
   presetDomain.value = undefined;
+  presetDirection.value = undefined;
   presetObject.value = undefined;
   presetBookType.value = lastCreate.value.bookType;
   presetPaymentMethod.value = lastCreate.value.paymentMethod;
+  presetCategoryId.value = null;
   entryDialogOpen.value = true;
 }
 
 function openEdit(entry: FinanceEntry): void {
+  presetCategoryId.value = null;
+  presetDirection.value = undefined;
   editingEntry.value = entry;
   entryDialogOpen.value = true;
 }
 
-async function onEntrySaved(): Promise<void> {
+function flashHighlight(id: number): void {
+  highlightEntryId.value = id;
+  if (highlightTimer) clearTimeout(highlightTimer);
+  highlightTimer = setTimeout(() => {
+    highlightEntryId.value = null;
+    highlightTimer = null;
+  }, 1000);
+}
+
+async function onEntrySaved(entry?: FinanceEntry): Promise<void> {
+  if (entry && !editingEntry.value) {
+    tab.value = 'ledger';
+    flashHighlight(entry.id);
+  }
   await loadMeta();
   await loadGoals();
   refreshKey.value += 1;
 }
+
+onBeforeUnmount(() => {
+  if (highlightTimer) clearTimeout(highlightTimer);
+});
 
 // ---------------- 详情 ----------------
 const detailOpen = ref(false);
@@ -263,25 +297,28 @@ onMounted(async () => {
   const qtab = String(route.query.tab ?? '');
   if (tabs.value.some((t) => t.key === qtab)) tab.value = qtab;
   if (route.query.new === '1') {
-    const domain = String(route.query.domain ?? '');
+    const domainRaw = String(route.query.domain ?? '');
     const objectType = String(route.query.objectType ?? '');
     const objectId = Number(route.query.objectId ?? 0);
-    if (domain === 'loan' || domain === 'favor') presetDomain.value = domain;
-    if ((objectType === 'user' || objectType === 'contact') && objectId > 0) {
-      presetObject.value = { type: objectType, id: objectId, name: String(route.query.objectName ?? '') };
-    }
-    openCreate();
+    const categoryId = Number(route.query.categoryId ?? 0);
+    openCreate(undefined, {
+      domain: domainRaw === 'loan' || domainRaw === 'favor' ? domainRaw : undefined,
+      categoryId: Number.isInteger(categoryId) && categoryId > 0 ? categoryId : null,
+      object: (objectType === 'user' || objectType === 'contact') && objectId > 0
+        ? { type: objectType, id: objectId, name: String(route.query.objectName ?? '') }
+        : undefined,
+    });
   }
   if (route.query.open) void openEntry(Number(route.query.open));
 });
 </script>
 
 <template>
-  <section class="finance">
-    <header class="finance__head">
+  <section class="finance at-page">
+    <header class="finance__head at-page__header">
       <div>
-        <h1 class="finance__title">家庭记账</h1>
-        <p class="finance__sub">今天 {{ meta?.today ?? '—' }} · 记录每一笔，心里更有数</p>
+        <h1 class="at-page__title">家庭记账</h1>
+        <p class="at-page__subtitle">今天 {{ meta?.today ?? '—' }} · 记录每一笔，心里更有数</p>
       </div>
       <div class="finance__head-actions">
         <AppButton type="button" @click="openCreate()">记一笔</AppButton>
@@ -299,6 +336,7 @@ onMounted(async () => {
       v-if="tab === 'ledger'"
       :meta="meta"
       :refresh-key="refreshKey"
+      :highlight-entry-id="highlightEntryId"
       :initial-filters="initialFilters"
       @open-entry="openEntry"
       @create="openCreate()"
@@ -414,6 +452,8 @@ onMounted(async () => {
       :preset-object="presetObject"
       :preset-book-type="presetBookType"
       :preset-payment-method="presetPaymentMethod"
+      :preset-category-id="presetCategoryId"
+      :preset-direction="presetDirection"
       @saved="onEntrySaved"
       @repeat="lastCreate = $event"
     />

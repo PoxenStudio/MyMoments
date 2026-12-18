@@ -12,7 +12,7 @@ const props = withDefaults(defineProps<{
   label: string;
 }>(), { referenceBands: null });
 
-const WIDTH = 640;
+const WIDTH = 480;
 const HEIGHT = 220;
 const PAD_TOP = 16;
 const PAD_RIGHT = 18;
@@ -171,9 +171,9 @@ const tooltip = computed(() => {
   if (!point) return null;
   const value = point.secondary != null ? `${point.primary}/${point.secondary}` : `${point.primary}`;
   const text = `${point.shortDate} ${value}${props.unit ? ` ${props.unit}` : ''}`;
-  const width = Math.max(120, text.length * 9 + 22);
+  const width = Math.max(130, text.length * 12 + 26);
   const x = Math.min(Math.max(point.x, PAD_LEFT + width / 2), WIDTH - PAD_RIGHT - width / 2);
-  return { x, y: Math.max(yFor(point.primary) - 36, 6), width, text };
+  return { x, y: Math.max(yFor(point.primary) - 48, 8), width, text };
 });
 
 const ariaLabel = computed(() => {
@@ -237,7 +237,7 @@ const ariaLabel = computed(() => {
         <circle
           :cx="point.x"
           :cy="yFor(point.primary)"
-          r="14"
+          r="26"
           class="chart__hit"
           tabindex="0"
           role="button"
@@ -248,8 +248,8 @@ const ariaLabel = computed(() => {
         />
       </g>
       <g v-if="tooltip" class="chart__tooltip" aria-hidden="true">
-        <rect :x="tooltip.x - tooltip.width / 2" :y="tooltip.y - 26" :width="tooltip.width" height="30" rx="8" />
-        <text :x="tooltip.x" :y="tooltip.y - 6" text-anchor="middle">{{ tooltip.text }}</text>
+        <rect :x="tooltip.x - tooltip.width / 2" :y="tooltip.y - 34" :width="tooltip.width" height="42" rx="8" />
+        <text :x="tooltip.x" :y="tooltip.y - 8" text-anchor="middle">{{ tooltip.text }}</text>
       </g>
     </svg>
   </div>
@@ -263,15 +263,15 @@ const ariaLabel = computed(() => {
 
 .chart__legend {
   display: flex;
-  gap: 14px;
-  font-size: 12px;
+  gap: var(--at-space-4);
+  font-size: var(--at-text-micro);
   color: var(--at-color-muted);
 }
 
 .chart__legend-item {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--at-space-2);
 }
 
 .chart__swatch {
@@ -303,7 +303,7 @@ const ariaLabel = computed(() => {
 
 .chart__axis {
   fill: var(--at-color-muted);
-  font-size: 18px;
+  font-size: var(--at-text-title-sm);
   font-family: inherit;
 }
 
@@ -361,7 +361,17 @@ const ariaLabel = computed(() => {
 
 .chart__tooltip text {
   fill: var(--at-bg-surface);
-  font-size: 19px;
+  font-size: var(--at-text-title-md);
   font-family: inherit;
+}
+
+@media (max-width: 640px) {
+  .chart__axis {
+    font-size: var(--at-text-display-sm);
+  }
+
+  .chart__tooltip text {
+    font-size: var(--at-text-display-sm);
+  }
 }
 </style>

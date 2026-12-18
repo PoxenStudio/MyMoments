@@ -179,16 +179,16 @@ async function submit(): Promise<void> {
   display: flex;
   align-items: center;
   gap: 10px;
-  font-size: 22px;
+  font-size: var(--at-text-display-sm);
   margin-bottom: var(--at-space-2);
 }
 
 .setup__brand img {
-  border-radius: 9px;
+  border-radius: var(--at-radius-md);
 }
 
 .setup__title {
-  font-size: 40px;
+  font-size: var(--at-text-display-lg);
   line-height: 1.15;
 }
 
@@ -227,6 +227,12 @@ async function submit(): Promise<void> {
   color: var(--at-color-muted);
 }
 
+.setup__reveal::after {
+  content: '';
+  position: absolute;
+  inset: -5px;
+}
+
 .setup__reveal:hover {
   background: var(--at-bg-canvas-soft);
   color: var(--at-color-ink);
@@ -237,7 +243,7 @@ async function submit(): Promise<void> {
   align-items: center;
   gap: 6px;
   color: var(--at-color-danger);
-  font-size: 13px;
+  font-size: var(--at-text-micro);
 }
 
 @media (max-width: 639px) {
@@ -250,7 +256,7 @@ async function submit(): Promise<void> {
   }
 
   .setup__title {
-    font-size: 30px;
+    font-size: var(--at-text-display-md);
   }
 
   .setup__row {

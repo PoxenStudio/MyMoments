@@ -31,6 +31,8 @@ async function loadStats(): Promise<void> {
       statsQuery.to = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     }
     statsData.value = await financeApi.stats({ ...statsQuery, memberId: statsQuery.memberId || undefined });
+    breakdownFocus.value = 0;
+    trendFocus.value = 0;
   } catch (err) {
     showFinanceError(toast, err, '统计加载失败');
   } finally {
@@ -45,6 +47,39 @@ const statsTrendMax = computed(() => {
 
 const breakdownView = ref<'chart' | 'table'>('chart');
 const trendView = ref<'chart' | 'table'>('chart');
+const breakdownFocus = ref(0);
+const trendFocus = ref(0);
+
+function nextChartIndex(event: KeyboardEvent, current: number, count: number): number | null {
+  if (!count) return null;
+  let next: number | null = null;
+  if (event.key === 'ArrowRight' || event.key === 'ArrowDown') next = (current + 1) % count;
+  else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') next = (current - 1 + count) % count;
+  else if (event.key === 'Home') next = 0;
+  else if (event.key === 'End') next = count - 1;
+  if (next === null) return null;
+  event.preventDefault();
+  return next;
+}
+
+function focusChartSibling(event: KeyboardEvent, index: number): void {
+  const sibling = (event.currentTarget as SVGElement).parentElement?.children[index] as SVGElement | undefined;
+  sibling?.focus();
+}
+
+function onBreakdownKeydown(event: KeyboardEvent, idx: number): void {
+  const next = nextChartIndex(event, idx, breakdownItems.value.length);
+  if (next === null) return;
+  breakdownFocus.value = next;
+  focusChartSibling(event, next);
+}
+
+function onTrendKeydown(event: KeyboardEvent, idx: number): void {
+  const next = nextChartIndex(event, idx, trendPoints.value.length);
+  if (next === null) return;
+  trendFocus.value = next;
+  focusChartSibling(event, next);
+}
 
 const breakdownItems = computed(() => statsData.value?.breakdown.items ?? []);
 const breakdownSvgHeight = computed(() => Math.max(40, breakdownItems.value.length * 30));
@@ -136,9 +171,11 @@ watch(() => props.refreshKey, () => {
                 <g
                   v-for="(item, idx) in breakdownItems"
                   :key="item.key"
-                  tabindex="0"
+                  :tabindex="idx === breakdownFocus ? 0 : -1"
                   role="img"
                   :aria-label="`${item.name}，${formatYuan(item.amountCents)}，占 ${percentText(item.percent)}`"
+                  @focus="breakdownFocus = idx"
+                  @keydown="onBreakdownKeydown($event, idx)"
                 >
                   <text x="0" :y="idx * 30 + 17" class="fin-svg__label">{{ shortLabel(item.name) }}</text>
                   <rect x="94" :y="idx * 30 + 6" width="180" height="14" rx="4" class="fin-svg__track" />
@@ -185,9 +222,11 @@ watch(() => props.refreshKey, () => {
                 <g
                   v-for="(t, idx) in trendPoints"
                   :key="t.key"
-                  tabindex="0"
+                  :tabindex="idx === trendFocus ? 0 : -1"
                   role="img"
                   :aria-label="`${t.label}，支出 ${formatYuan(t.expenseCents)}，收入 ${formatYuan(t.incomeCents)}`"
+                  @focus="trendFocus = idx"
+                  @keydown="onTrendKeydown($event, idx)"
                 >
                   <rect :x="idx * 58 + 8" :y="112 - 92 * t.expenseRatio" width="16" :height="Math.max(1, 92 * t.expenseRatio)" rx="3" class="fin-svg__bar fin-svg__bar--exp" />
                   <rect :x="idx * 58 + 28" :y="112 - 92 * t.incomeRatio" width="16" :height="Math.max(1, 92 * t.incomeRatio)" rx="3" class="fin-svg__bar fin-svg__bar--inc" />

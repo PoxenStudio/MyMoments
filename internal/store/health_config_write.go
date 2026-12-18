@@ -560,7 +560,7 @@ func customRangeParams(min int64, hasMin bool, max int64, hasMax bool) (string, 
 		bands = append(bands, map[string]any{
 			"level": "normal", "direction": "none",
 			"min": toFloat(min), "minInclusive": true,
-			"max": toFloat(max), "maxInclusive": false,
+			"max": toFloat(max), "maxInclusive": true,
 		})
 	case hasMin:
 		bands = append(bands, map[string]any{
@@ -570,13 +570,13 @@ func customRangeParams(min int64, hasMin bool, max int64, hasMax bool) (string, 
 	case hasMax:
 		bands = append(bands, map[string]any{
 			"level": "normal", "direction": "none",
-			"max": toFloat(max), "maxInclusive": false,
+			"max": toFloat(max), "maxInclusive": true,
 		})
 	}
 	if hasMax {
 		bands = append(bands, map[string]any{
 			"level": "attention", "direction": "high",
-			"min": toFloat(max), "minInclusive": true,
+			"min": toFloat(max), "minInclusive": false,
 		})
 	}
 	raw, err := json.Marshal(map[string]any{"bands": bands})

@@ -297,7 +297,7 @@ onBeforeUnmount(() => {
   overflow: hidden;
   border-radius: var(--at-radius-lg);
   background:
-    radial-gradient(120% 90% at 50% 0%, color-mix(in srgb, var(--at-bg-dark-elevated) 90%, #ffffff 10%), var(--at-bg-dark) 72%);
+    radial-gradient(120% 90% at 50% 0%, color-mix(in srgb, var(--at-bg-dark-elevated) 90%, var(--at-text-on-dark) 10%), var(--at-bg-dark) 72%);
   isolation: isolate;
 }
 
@@ -307,7 +307,7 @@ onBeforeUnmount(() => {
   inset: 0;
   z-index: 5;
   pointer-events: none;
-  background: linear-gradient(90deg, rgba(0, 0, 0, 0.4), transparent 16%, transparent 84%, rgba(0, 0, 0, 0.4));
+  background: linear-gradient(90deg, color-mix(in srgb, var(--at-bg-dark) 40%, transparent), transparent 16%, transparent 84%, color-mix(in srgb, var(--at-bg-dark) 40%, transparent));
 }
 
 .photo__card {
@@ -345,17 +345,13 @@ onBeforeUnmount(() => {
   max-width: none;
   border-radius: var(--at-radius-md);
   background: var(--at-bg-dark-elevated);
-  box-shadow:
-    0 18px 36px -16px rgba(0, 0, 0, 0.6),
-    0 2px 6px rgba(0, 0, 0, 0.24);
+  box-shadow: var(--at-shadow-card);
   user-select: none;
   -webkit-user-drag: none;
 }
 
 .photo__card.is-active .photo__img {
-  box-shadow:
-    0 24px 48px -18px rgba(0, 0, 0, 0.68),
-    0 0 0 1px color-mix(in srgb, var(--at-bg-surface) 22%, transparent);
+  box-shadow: var(--at-shadow-card-hover);
 }
 
 .photo__nav,
@@ -409,26 +405,37 @@ onBeforeUnmount(() => {
   position: absolute;
   z-index: 20;
   left: 50%;
-  bottom: var(--at-space-2);
+  bottom: 0;
   transform: translateX(-50%);
   display: flex;
-  gap: 6px;
 }
 
 .photo__dot {
-  width: 7px;
-  height: 7px;
+  position: relative;
+  width: 24px;
+  height: 24px;
   padding: 0;
   border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.photo__dot::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
   background: color-mix(in srgb, var(--at-text-on-dark) 42%, transparent);
-  cursor: pointer;
+  transform: translate(-50%, -50%);
   transition: background var(--at-duration-fast) var(--at-ease), transform var(--at-duration-fast) var(--at-ease);
 }
 
-.photo__dot.is-active {
+.photo__dot.is-active::before {
   background: var(--at-text-on-dark);
-  transform: scale(1.2);
+  transform: translate(-50%, -50%) scale(1.2);
 }
 
 .photo__toolbar {
@@ -445,7 +452,7 @@ onBeforeUnmount(() => {
   left: 0;
   z-index: 16;
   padding: 36px var(--at-space-3) 26px;
-  background: linear-gradient(to top, rgba(12, 10, 9, 0.82), rgba(12, 10, 9, 0));
+  background: linear-gradient(to top, color-mix(in srgb, var(--at-bg-dark) 82%, transparent), transparent);
   opacity: 0;
   transform: translateY(6px);
   pointer-events: none;

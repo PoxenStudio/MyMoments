@@ -297,6 +297,38 @@ func TestHealthCustomMetricLifecycle(t *testing.T) {
 	}
 }
 
+func TestHealthCustomMetricRangeIncludesBounds(t *testing.T) {
+	base, admin, _ := setupHousehold(t)
+	today := todayString()
+	_, memberID := addMember(t, base, admin, "kangkang", "康康")
+	status, body := call(t, admin, http.MethodPost, base+"/health/config/custom-metrics", map[string]any{
+		"name": "腰围", "unit": "cm", "decimals": 1, "normalMin": "60", "normalMax": "100",
+	})
+	if status != http.StatusCreated {
+		t.Fatalf("create custom metric: %d %v", status, body)
+	}
+	key := getHealthConfig(t, admin, base)["customMetrics"].([]any)[0].(map[string]any)["key"].(string)
+	cases := []struct{ value, level, direction string }{
+		{"60.0", "normal", "none"},
+		{"100.0", "normal", "none"},
+		{"100.1", "attention", "high"},
+		{"59.9", "attention", "low"},
+	}
+	for _, tc := range cases {
+		status, body = call(t, admin, http.MethodPost, base+"/health/assess", map[string]any{
+			"memberId": memberID, "recordDate": today,
+			"draft": []map[string]any{{"metricKey": key, "value": tc.value}},
+		})
+		if status != http.StatusOK {
+			t.Fatalf("assess %s: %d %v", tc.value, status, body)
+		}
+		item := body["items"].([]any)[0].(map[string]any)
+		if item["level"] != tc.level || item["direction"] != tc.direction {
+			t.Fatalf("value %s => %v/%v, want %s/%s", tc.value, item["level"], item["direction"], tc.level, tc.direction)
+		}
+	}
+}
+
 func TestHealthConfigWritePermissions(t *testing.T) {
 	base, admin, _, st := setupHouseholdStore(t)
 	member, _ := addMemberClient(t, base, admin, "member", "成员")

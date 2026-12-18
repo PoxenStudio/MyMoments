@@ -185,23 +185,21 @@ async function save(): Promise<void> {
         <span>{{ currentCity || '还没有设置位置' }}</span>
       </p>
 
-      <div class="weather-settings__modes" role="tablist" aria-label="天气位置方式">
+      <div class="weather-settings__modes" role="group" aria-label="天气位置方式">
         <button
           type="button"
-          role="tab"
           class="weather-settings__mode"
           :class="{ 'is-active': mode === 'auto' }"
-          :aria-selected="mode === 'auto'"
+          :aria-pressed="mode === 'auto'"
           @click="mode = 'auto'"
         >
           使用当前位置
         </button>
         <button
           type="button"
-          role="tab"
           class="weather-settings__mode"
           :class="{ 'is-active': mode === 'manual' }"
-          :aria-selected="mode === 'manual'"
+          :aria-pressed="mode === 'manual'"
           @click="mode = 'manual'"
         >
           手动选择城市
@@ -293,7 +291,7 @@ async function save(): Promise<void> {
 }
 
 .weather-settings__mode {
-  min-height: 34px;
+  min-height: var(--at-touch-min);
   border: 0;
   border-radius: var(--at-radius-pill);
   background: transparent;

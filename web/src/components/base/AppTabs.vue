@@ -50,7 +50,7 @@ function onKeydown(event: KeyboardEvent, index: number, tabs: TabItem[]): void {
   display: flex;
   gap: var(--at-space-1);
   overflow-x: auto;
-  padding: 3px;
+  padding: 0;
   background: var(--at-bg-surface-strong);
   border-radius: var(--at-radius-pill);
   scrollbar-width: none;
@@ -63,8 +63,8 @@ function onKeydown(event: KeyboardEvent, index: number, tabs: TabItem[]): void {
 .at-tabs__tab {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  height: 34px;
+  gap: var(--at-space-2);
+  height: var(--at-touch-min);
   padding: 0 var(--at-space-4);
   border-radius: var(--at-radius-pill);
   font-size: var(--at-text-caption);
@@ -85,7 +85,7 @@ function onKeydown(event: KeyboardEvent, index: number, tabs: TabItem[]): void {
 }
 
 .at-tabs__count {
-  font-size: 11px;
+  font-size: var(--at-text-micro);
   font-variant-numeric: tabular-nums;
   color: var(--at-color-muted);
 }

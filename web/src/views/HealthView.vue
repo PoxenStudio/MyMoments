@@ -325,14 +325,16 @@ function memberLevel(member: (typeof store.overview)[number]): { tone: 'neutral'
 
 .health__members {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
   gap: var(--at-space-3);
 }
 
 .health__member {
   display: flex;
   flex-direction: column;
-  gap: var(--at-space-3);
+  gap: var(--at-space-4);
+  padding: var(--at-space-6);
+  min-width: 0;
   text-align: left;
   font: inherit;
   color: inherit;
@@ -358,6 +360,11 @@ function memberLevel(member: (typeof store.overview)[number]): { tone: 'neutral'
   display: flex;
   align-items: center;
   gap: var(--at-space-3);
+}
+
+.health__member-head :deep(.at-avatar),
+.health__member-head :deep(.at-tag) {
+  flex-shrink: 0;
 }
 
 .health__member-id {
@@ -416,6 +423,7 @@ function memberLevel(member: (typeof store.overview)[number]): { tone: 'neutral'
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: var(--at-space-2);
   font-size: var(--at-text-caption);
   color: var(--at-color-muted);
@@ -470,6 +478,8 @@ function memberLevel(member: (typeof store.overview)[number]): { tone: 'neutral'
   display: flex;
   flex-direction: column;
   gap: var(--at-space-3);
+  padding: var(--at-space-6);
+  min-width: 0;
 }
 
 .health__chart-head {
@@ -547,7 +557,9 @@ function memberLevel(member: (typeof store.overview)[number]): { tone: 'neutral'
 .health__record {
   display: flex;
   flex-direction: column;
-  gap: var(--at-space-2);
+  gap: var(--at-space-3);
+  padding: var(--at-space-4) var(--at-space-6);
+  min-width: 0;
 }
 
 .health__record.is-focus {

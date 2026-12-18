@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref } from 'vue';
 import AppButton from '@/components/base/AppButton.vue';
 import AppCheckbox from '@/components/base/AppCheckbox.vue';
 import AppInput from '@/components/base/AppInput.vue';
 import { api } from '@/api/client';
-import { financeApi, type AuditLogItem } from '@/api/finance';
+import { financeApi, type AuditLogItem, type FinanceCategory } from '@/api/finance';
 import { useAuthStore } from '@/stores/auth';
 import { useToastStore } from '@/stores/toast';
 import type { User } from '@/types';
@@ -22,6 +22,86 @@ const auditTotal = ref(0);
 const auditLoading = ref(false);
 const recordCats = ref<{ key: string; name: string; isDisabled: boolean; sortOrder: number }[]>([]);
 const catSavingKey = ref('');
+const prefCategories = ref<FinanceCategory[]>([]);
+const prefSelected = ref<number[]>([]);
+const prefPick = ref('');
+const prefLoading = ref(false);
+const prefSaving = ref(false);
+
+const APPLIES_LABEL: Record<string, string> = {
+  expense: '支出', income: '收入', transfer: '内部转账', favor_in: '人情入', favor_out: '人情还',
+};
+
+const prefOptions = computed<{ id: number; label: string }[]>(() => {
+  const out: { id: number; label: string }[] = [];
+  const walk = (c: FinanceCategory, parentName: string): void => {
+    if (c.isDisabled) return;
+    const dir = APPLIES_LABEL[c.appliesTo] ?? c.appliesTo;
+    out.push({ id: c.id, label: parentName ? `${parentName} / ${c.name}（${dir}）` : `${c.name}（${dir}）` });
+    for (const child of c.children ?? []) walk(child, c.name);
+  };
+  for (const c of prefCategories.value) walk(c, '');
+  return out;
+});
+
+const availablePrefs = computed(() => {
+  const selected = new Set(prefSelected.value);
+  return prefOptions.value.filter((o) => !selected.has(o.id));
+});
+
+function prefLabel(id: number): string {
+  return prefOptions.value.find((o) => o.id === id)?.label ?? `归类 #${id}`;
+}
+
+async function loadCategoryPrefs(): Promise<void> {
+  prefLoading.value = true;
+  try {
+    const meta = await financeApi.meta();
+    prefCategories.value = meta.categories ?? [];
+    prefSelected.value = Array.isArray(meta.pinnedCategoryIds) ? meta.pinnedCategoryIds.slice(0, 8) : [];
+  } catch {
+    prefCategories.value = [];
+    prefSelected.value = [];
+  } finally {
+    prefLoading.value = false;
+  }
+}
+
+function addPref(): void {
+  const id = Number(prefPick.value);
+  if (!id || prefSelected.value.includes(id)) return;
+  if (prefSelected.value.length >= 8) {
+    toast.error('最多设置 8 个常用归类');
+    return;
+  }
+  prefSelected.value.push(id);
+  prefPick.value = '';
+}
+
+function movePref(index: number, delta: number): void {
+  const target = index + delta;
+  if (target < 0 || target >= prefSelected.value.length) return;
+  const list = [...prefSelected.value];
+  [list[index], list[target]] = [list[target], list[index]];
+  prefSelected.value = list;
+}
+
+function removePref(id: number): void {
+  prefSelected.value = prefSelected.value.filter((x) => x !== id);
+}
+
+async function saveQuickPrefs(): Promise<void> {
+  prefSaving.value = true;
+  try {
+    await financeApi.saveCategoryPrefs(prefSelected.value.map((id, i) => ({ categoryId: id, pinned: true, sortOrder: i + 1 })));
+    toast.success(prefSelected.value.length ? '常用归类已保存' : '已清空常用归类，将恢复默认 6 个');
+    await loadCategoryPrefs();
+  } catch (err) {
+    toast.error(err instanceof Error ? err.message : '保存失败');
+  } finally {
+    prefSaving.value = false;
+  }
+}
 
 function parsePrefs(raw: string | null): void {
   try {
@@ -151,6 +231,7 @@ function auditTime(ts: number): string {
 
 onMounted(() => {
   void loadPrefs();
+  void loadCategoryPrefs();
   if (auth.isAdmin) {
     void Promise.all([loadMembers(), loadAudit(), loadRecordCategories()]);
   }
@@ -171,6 +252,35 @@ onMounted(() => {
       <div class="fin-settings__actions">
         <AppButton size="sm" :loading="notifSaving" type="button" @click="savePrefs">保存通知偏好</AppButton>
       </div>
+    </section>
+
+    <section class="fin-settings__block">
+      <h3 class="fin-settings__title">我的常用归类</h3>
+      <p class="fin-settings__hint">最多 8 个，顺序即「记一笔」快捷区与首页记账卡片快捷按钮的展示顺序；最近使用的 5 个归一会自动置顶。</p>
+      <p v-if="prefLoading" class="fin-settings__hint">正在加载归类…</p>
+      <template v-else>
+        <ol v-if="prefSelected.length" class="fin-pref-list">
+          <li v-for="(id, idx) in prefSelected" :key="id" class="fin-settings__row">
+            <span>{{ idx + 1 }}. {{ prefLabel(id) }}</span>
+            <span class="fin-settings__row-actions">
+              <AppButton size="sm" variant="ghost" type="button" :disabled="idx === 0" :aria-label="`上移 ${prefLabel(id)}`" @click="movePref(idx, -1)">上移</AppButton>
+              <AppButton size="sm" variant="ghost" type="button" :disabled="idx === prefSelected.length - 1" :aria-label="`下移 ${prefLabel(id)}`" @click="movePref(idx, 1)">下移</AppButton>
+              <AppButton size="sm" variant="ghost" type="button" :aria-label="`移除 ${prefLabel(id)}`" @click="removePref(id)">移除</AppButton>
+            </span>
+          </li>
+        </ol>
+        <p v-else class="fin-settings__hint">未配置常用归类，将使用默认 6 个（餐饮、买菜/生鲜、交通、日用、红包、其他）。</p>
+        <div class="fin-settings__row">
+          <select v-model="prefPick" aria-label="选择要添加的常用归类" :disabled="prefSelected.length >= 8 || !availablePrefs.length">
+            <option value="">选择归类添加（{{ prefSelected.length }}/8）</option>
+            <option v-for="p in availablePrefs" :key="p.id" :value="String(p.id)">{{ p.label }}</option>
+          </select>
+          <AppButton size="sm" variant="outline" type="button" :disabled="!prefPick || prefSelected.length >= 8" @click="addPref">添加</AppButton>
+        </div>
+        <div class="fin-settings__actions">
+          <AppButton size="sm" :loading="prefSaving" type="button" @click="saveQuickPrefs">保存常用归类</AppButton>
+        </div>
+      </template>
     </section>
 
     <template v-if="auth.isAdmin">
@@ -241,11 +351,14 @@ onMounted(() => {
 .fin-settings__hint { margin: 0; font-size: var(--at-text-caption); color: var(--at-color-muted); }
 .fin-settings__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--at-space-2); }
 .fin-settings__actions { display: flex; justify-content: flex-end; }
-.fin-settings__list { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.fin-settings__list { display: flex; flex-direction: column; gap: var(--at-space-2); margin: 0; padding: 0; list-style: none; }
 .fin-settings__row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--at-space-2); font-size: var(--at-text-body-sm); }
-.fin-settings__row--audit { align-items: flex-start; flex-direction: column; padding-bottom: 6px; border-bottom: 1px solid var(--at-color-hairline); }
+.fin-settings__row--audit { align-items: flex-start; flex-direction: column; padding-bottom: var(--at-space-2); border-bottom: 1px solid var(--at-color-hairline); }
 .fin-settings__row:last-child { border-bottom: 0; }
 .fin-settings__row :deep(input) { max-width: 160px; }
-.fin-settings__row-actions { display: inline-flex; align-items: center; gap: var(--at-space-2); }
+.fin-settings__row select { min-height: var(--at-touch-min); padding: 0 var(--at-space-4); border-radius: var(--at-radius-md); border: 1px solid var(--at-color-hairline-strong); background: var(--at-bg-surface); color: var(--at-text-primary); font-size: var(--at-text-body-sm); max-width: 100%; }
+.fin-settings__row select:focus { outline: none; border-color: var(--at-color-ink); box-shadow: 0 0 0 1px var(--at-color-ink); }
+.fin-settings__row-actions { display: inline-flex; align-items: center; gap: var(--at-space-2); flex-wrap: wrap; }
 .fin-settings__muted { font-size: var(--at-text-caption); color: var(--at-color-muted); }
+.fin-pref-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--at-space-2); }
 </style>

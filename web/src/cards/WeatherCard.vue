@@ -79,7 +79,7 @@ const updatedText = computed(() => {
 
 .weather__value {
   font-family: var(--at-font-display);
-  font-size: 42px;
+  font-size: var(--at-text-display-lg);
   font-weight: 300;
   line-height: 1;
   color: var(--at-color-ink);

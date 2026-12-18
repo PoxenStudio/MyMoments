@@ -47,7 +47,7 @@ const classes = computed(() => [
   padding: 0 var(--at-space-5);
   border-radius: var(--at-radius-pill);
   border: 1px solid transparent;
-  font-size: 15px;
+  font-size: var(--at-text-body-sm);
   font-weight: 500;
   line-height: 1;
   white-space: nowrap;
@@ -112,15 +112,22 @@ const classes = computed(() => [
 }
 
 .at-btn--sm {
+  position: relative;
   height: 32px;
   padding: 0 var(--at-space-3);
-  font-size: 14px;
+  font-size: var(--at-text-caption);
+}
+
+.at-btn--sm::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
 }
 
 .at-btn--lg {
   height: 48px;
   padding: 0 var(--at-space-6);
-  font-size: 16px;
+  font-size: var(--at-text-body);
 }
 
 .at-btn--block {
@@ -148,7 +155,11 @@ const classes = computed(() => [
   }
 
   .at-btn--sm {
-    min-height: 36px;
+    min-height: var(--at-touch-min);
+  }
+
+  .at-btn--sm::after {
+    content: none;
   }
 }
 </style>

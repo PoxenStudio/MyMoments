@@ -657,7 +657,6 @@ onBeforeUnmount(() => {
       <div
         ref="gridRef"
         class="home__grid"
-        :class="{ 'home__grid--editing': editing }"
         :style="gridStyle"
       >
         <article
@@ -922,14 +921,6 @@ onBeforeUnmount(() => {
   gap: var(--grid-gap, 12px);
   align-items: stretch;
   min-width: 0;
-}
-
-.home__grid--editing {
-  background-image:
-    linear-gradient(to right, var(--at-color-hairline-soft) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--at-color-hairline-soft) 1px, transparent 1px);
-  background-size: calc(100% / 12) calc(var(--grid-row, 40px) + var(--grid-gap, 12px));
-  border-radius: var(--at-radius-lg);
 }
 
 .dash {
@@ -1222,12 +1213,10 @@ onBeforeUnmount(() => {
     padding: var(--at-space-2);
   }
 
-  .home__grid,
-  .home__grid--editing {
+  .home__grid {
     grid-template-columns: minmax(0, 1fr);
     grid-auto-rows: auto;
     min-height: 0 !important;
-    background-image: none;
   }
 
   .dash {

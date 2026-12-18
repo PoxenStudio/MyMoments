@@ -50,6 +50,53 @@ func calendarBaseFilter(u *model.User, q map[string][]string, from, to string) s
 	}
 }
 
+func calendarSelectedDomains(raw string) (family, loan, favor bool) {
+	switch strings.TrimSpace(raw) {
+	case "", "family":
+		return true, false, false
+	case "all":
+		return true, true, true
+	}
+	for _, part := range strings.Split(raw, ",") {
+		switch strings.TrimSpace(part) {
+		case "family":
+			family = true
+		case "loan":
+			loan = true
+		case "favor":
+			favor = true
+		case "all":
+			return true, true, true
+		}
+	}
+	if !family && !loan && !favor {
+		family = true
+	}
+	return family, loan, favor
+}
+
+func (s *Server) calendarExchanges(r *http.Request, base store.FinanceEntryFilter, loan, favor bool, limit int) []model.FinanceEntry {
+	exchanges := make([]model.FinanceEntry, 0)
+	for _, sel := range []struct {
+		domain string
+		on     bool
+	}{{"loan", loan}, {"favor", favor}} {
+		if !sel.on {
+			continue
+		}
+		ef := base
+		ef.Domain = sel.domain
+		ef.CategoryID = 0
+		ef.CategoryIDs = nil
+		ef.Festival = ""
+		list, err := s.store.ListFinanceEntriesAll(r.Context(), ef, limit)
+		if err == nil {
+			exchanges = append(exchanges, list...)
+		}
+	}
+	return exchanges
+}
+
 type calendarDayCell struct {
 	Date         string `json:"date"`
 	ExpenseCents int64  `json:"expenseCents"`
@@ -129,10 +176,15 @@ func (s *Server) handleFinanceCalendar(w http.ResponseWriter, r *http.Request) {
 	from := fmt.Sprintf("%04d-%02d-01", year, month)
 	to := time.Date(year, time.Month(month)+1, 0, 0, 0, 0, 0, time.UTC).Format("2006-01-02")
 	f := calendarBaseFilter(u, r.URL.Query(), from, to)
-	entries, err := s.store.ListFinanceEntriesAll(r.Context(), f, 20000)
-	if err != nil {
-		writeError(w, serverError(err))
-		return
+	familySel, loanSel, favorSel := calendarSelectedDomains(r.URL.Query().Get("domain"))
+	entries := make([]model.FinanceEntry, 0)
+	if familySel {
+		f.Domain = "family"
+		entries, err = s.store.ListFinanceEntriesAll(r.Context(), f, 20000)
+		if err != nil {
+			writeError(w, serverError(err))
+			return
+		}
 	}
 	dayMap := map[string]*calendarDayCell{}
 	day := func(date string) *calendarDayCell {
@@ -215,17 +267,8 @@ func (s *Server) handleFinanceCalendar(w http.ResponseWriter, r *http.Request) {
 		"budget":  budget,
 		"savings": savings,
 	}
-	if r.URL.Query().Get("includeExchanges") == "1" {
-		exchanges := make([]model.FinanceEntry, 0)
-		for _, dom := range []string{"loan", "favor"} {
-			ef := f
-			ef.Domain = dom
-			list, err := s.store.ListFinanceEntriesAll(r.Context(), ef, 5000)
-			if err == nil {
-				exchanges = append(exchanges, list...)
-			}
-		}
-		resp["exchanges"] = exchanges
+	if r.URL.Query().Get("includeExchanges") == "1" && (loanSel || favorSel) {
+		resp["exchanges"] = s.calendarExchanges(r, f, loanSel, favorSel, 5000)
 	}
 	writeJSON(w, http.StatusOK, resp)
 }
@@ -238,10 +281,16 @@ func (s *Server) handleFinanceCalendarDay(w http.ResponseWriter, r *http.Request
 		return
 	}
 	f := calendarBaseFilter(u, r.URL.Query(), date, date)
-	entries, err := s.store.ListFinanceEntriesAll(r.Context(), f, 5000)
-	if err != nil {
-		writeError(w, serverError(err))
-		return
+	familySel, loanSel, favorSel := calendarSelectedDomains(r.URL.Query().Get("domain"))
+	var err error
+	entries := make([]model.FinanceEntry, 0)
+	if familySel {
+		f.Domain = "family"
+		entries, err = s.store.ListFinanceEntriesAll(r.Context(), f, 5000)
+		if err != nil {
+			writeError(w, serverError(err))
+			return
+		}
 	}
 	var expense, income int64
 	for i := range entries {
@@ -276,17 +325,8 @@ func (s *Server) handleFinanceCalendarDay(w http.ResponseWriter, r *http.Request
 		"savings":      savings,
 		"rangeLabel":   financeRangeLabel(u),
 	}
-	if r.URL.Query().Get("includeExchanges") == "1" {
-		exchanges := make([]model.FinanceEntry, 0)
-		for _, dom := range []string{"loan", "favor"} {
-			ef := f
-			ef.Domain = dom
-			list, err := s.store.ListFinanceEntriesAll(r.Context(), ef, 1000)
-			if err == nil {
-				exchanges = append(exchanges, list...)
-			}
-		}
-		resp["exchanges"] = exchanges
+	if r.URL.Query().Get("includeExchanges") == "1" && (loanSel || favorSel) {
+		resp["exchanges"] = s.calendarExchanges(r, f, loanSel, favorSel, 1000)
 	}
 	writeJSON(w, http.StatusOK, resp)
 }

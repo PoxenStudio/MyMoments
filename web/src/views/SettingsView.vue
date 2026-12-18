@@ -259,7 +259,7 @@ onMounted(() => {
         </div>
       </AppPanel>
 
-      <AppPanel title="记账" subtitle="记账通知偏好、成员财务授权与审计。" :class="'settings__card--full'">
+      <AppPanel title="记账" subtitle="记账通知偏好、我的常用归类、成员财务授权与审计。" :class="'settings__card--full'">
         <FinanceSettingsPanel />
       </AppPanel>
 
@@ -416,7 +416,7 @@ onMounted(() => {
   align-items: center;
   gap: 6px;
   color: var(--at-color-danger);
-  font-size: 13px;
+  font-size: var(--at-text-micro);
 }
 
 .settings__account-label {

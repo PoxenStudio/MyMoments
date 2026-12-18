@@ -76,7 +76,7 @@ const value = computed({
 
 @media (max-width: 639px) {
   .at-textarea {
-    font-size: 16px;
+    font-size: var(--at-text-body);
   }
 }
 </style>

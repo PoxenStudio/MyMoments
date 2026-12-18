@@ -12,6 +12,8 @@ import AppIconButton from './base/AppIconButton.vue';
 import StyleQuickMenu from './business/StyleQuickMenu.vue';
 import SearchDialog from './SearchDialog.vue';
 import NotificationPanel from './NotificationPanel.vue';
+import HealthCheckinDialog from './health/HealthCheckinDialog.vue';
+import { useHealthCheckinStore } from '@/stores/healthCheckin';
 import type { IconName } from './base/icons';
 import { todayISO } from '@/utils/chrono';
 import { avatarUrl } from '@/utils/avatar';
@@ -22,13 +24,28 @@ interface NavItem {
   icon: IconName;
 }
 
-const navItems: NavItem[] = [
+interface CreateAction {
+  label: string;
+  icon: IconName;
+  action: 'route' | 'dialog';
+  key?: 'health-checkin';
+  to?: { name: string; query?: Record<string, string> };
+}
+
+const navItemsBefore: NavItem[] = [
   { name: 'home', label: '首页', icon: 'home' },
   { name: 'calendar', label: '行事历', icon: 'calendar' },
   { name: 'tasks', label: '待办', icon: 'tasks' },
   { name: 'timeline', label: '时光轴', icon: 'timeline' },
   { name: 'finance', label: '记账', icon: 'wallet' },
-  { name: 'family', label: '家庭', icon: 'family' },
+];
+
+const familyNav: NavItem[] = [
+  { name: 'family', label: '成员', icon: 'family' },
+  { name: 'health', label: '健康信息', icon: 'shield' },
+];
+
+const navItemsAfter: NavItem[] = [
   { name: 'contacts', label: '联系人', icon: 'contacts' },
   { name: 'messages', label: '留言板', icon: 'messages' },
   { name: 'notes', label: '便签', icon: 'notes' },
@@ -45,6 +62,7 @@ const family = useFamilyStore();
 const notifications = useNotificationStore();
 const toast = useToastStore();
 const theme = useThemeStore();
+const checkin = useHealthCheckinStore();
 
 const searchOpen = ref(false);
 const notifOpen = ref(false);
@@ -52,6 +70,7 @@ const createOpen = ref(false);
 const menuOpen = ref(false);
 const drawerOpen = ref(false);
 const styleOpen = ref(false);
+const familyOpen = ref(readFamilyOpen());
 const online = ref(typeof navigator === 'undefined' ? true : navigator.onLine);
 const avatarWrap = ref<HTMLElement | null>(null);
 const styleWrap = ref<HTMLElement | null>(null);
@@ -68,6 +87,7 @@ const showCreateFab = computed(() => currentName.value !== 'settings');
 const initials = computed(() => auth.user?.displayName ?? '家');
 const roleLabel = computed(() => (auth.user?.role === 'admin' ? '管理员' : '家庭成员'));
 const isDark = computed(() => theme.scheme === 'dark');
+const inFamilyNav = computed(() => familyNav.some((item) => item.name === currentName.value));
 
 const collapsed = computed(() => {
   if (isMobile.value) return false;
@@ -75,12 +95,13 @@ const collapsed = computed(() => {
   return !isWide.value;
 });
 
-const createActions: { label: string; icon: IconName; to: { name: string; query?: Record<string, string> } }[] = [
-  { label: '记一笔', icon: 'wallet', to: { name: 'finance', query: { new: '1' } } },
-  { label: '新建待办', icon: 'tasks', to: { name: 'tasks', query: { new: '1' } } },
-  { label: '新建日程', icon: 'calendar', to: { name: 'calendar', query: { new: '1', date: todayISO() } } },
-  { label: '写一条留言', icon: 'messages', to: { name: 'messages', query: { new: '1' } } },
-  { label: '新建便签', icon: 'notes', to: { name: 'notes', query: { new: '1' } } },
+const createActions: CreateAction[] = [
+  { label: '健康打卡', icon: 'shield', action: 'dialog', key: 'health-checkin' },
+  { label: '记一笔', icon: 'wallet', action: 'route', to: { name: 'finance', query: { new: '1' } } },
+  { label: '新建待办', icon: 'tasks', action: 'route', to: { name: 'tasks', query: { new: '1' } } },
+  { label: '新建日程', icon: 'calendar', action: 'route', to: { name: 'calendar', query: { new: '1', date: todayISO() } } },
+  { label: '写一条留言', icon: 'messages', action: 'route', to: { name: 'messages', query: { new: '1' } } },
+  { label: '新建便签', icon: 'notes', action: 'route', to: { name: 'notes', query: { new: '1' } } },
 ];
 
 let pollTimer: number | undefined;
@@ -194,9 +215,39 @@ watch(() => route.fullPath, () => {
   styleOpen.value = false;
 });
 
+watch(currentName, (name) => {
+  if (familyNav.some((item) => item.name === name)) familyOpen.value = true;
+});
+
 watch(drawerOpen, (open) => {
   document.body.style.overflow = open && isMobile.value ? 'hidden' : '';
 });
+
+function readFamilyOpen(): boolean {
+  try {
+    return localStorage.getItem('mymoments:nav:family-open') !== '0';
+  } catch {
+    return true;
+  }
+}
+
+function toggleFamily(): void {
+  familyOpen.value = !familyOpen.value;
+  try {
+    localStorage.setItem('mymoments:nav:family-open', familyOpen.value ? '1' : '0');
+  } catch {
+    /* ignore */
+  }
+}
+
+function runAction(action: CreateAction): void {
+  createOpen.value = false;
+  if (action.action === 'dialog' && action.key === 'health-checkin') {
+    checkin.openDialog({ memberId: auth.user?.id ?? null, date: todayISO() });
+    return;
+  }
+  if (action.to) go(action.to);
+}
 
 function go(item: { name: string; query?: Record<string, string> }): void {
   createOpen.value = false;
@@ -262,7 +313,61 @@ async function toggleScheme(): Promise<void> {
 
       <nav class="sidebar__nav">
         <RouterLink
-          v-for="item in navItems"
+          v-for="item in navItemsBefore"
+          :key="item.name"
+          :to="{ name: item.name }"
+          class="sidebar__link"
+          :class="{ 'is-active': currentName === item.name }"
+          :title="collapsed ? item.label : undefined"
+          @click="handleNavClick"
+        >
+          <AppIcon :name="item.icon" :size="20" />
+          <span class="sidebar__label">{{ item.label }}</span>
+        </RouterLink>
+
+        <div class="sidebar__group" :class="{ 'is-open': familyOpen }">
+          <button
+            type="button"
+            class="sidebar__link sidebar__group-toggle"
+            :class="{ 'is-active': inFamilyNav }"
+            :aria-expanded="familyOpen"
+            :title="collapsed ? '家庭' : undefined"
+            @click="toggleFamily"
+          >
+            <AppIcon name="family" :size="20" />
+            <span class="sidebar__label">家庭</span>
+            <AppIcon name="chevron-down" :size="14" class="sidebar__chevron" />
+          </button>
+          <div v-show="familyOpen && !collapsed" class="sidebar__children">
+            <RouterLink
+              v-for="item in familyNav"
+              :key="item.name"
+              :to="{ name: item.name }"
+              class="sidebar__link sidebar__link--child"
+              :class="{ 'is-active': currentName === item.name }"
+              @click="handleNavClick"
+            >
+              <AppIcon :name="item.icon" :size="18" />
+              <span class="sidebar__label">{{ item.label }}</span>
+            </RouterLink>
+          </div>
+          <div v-if="collapsed" class="sidebar__flyout">
+            <RouterLink
+              v-for="item in familyNav"
+              :key="item.name"
+              :to="{ name: item.name }"
+              class="sidebar__flyout-link"
+              :class="{ 'is-active': currentName === item.name }"
+              @click="handleNavClick"
+            >
+              <AppIcon :name="item.icon" :size="16" />
+              <span>{{ item.label }}</span>
+            </RouterLink>
+          </div>
+        </div>
+
+        <RouterLink
+          v-for="item in navItemsAfter"
           :key="item.name"
           :to="{ name: item.name }"
           class="sidebar__link"
@@ -390,7 +495,7 @@ async function toggleScheme(): Promise<void> {
 
     <AppDialog v-model="createOpen" title="快速新建" size="sm">
       <div class="quick">
-        <button v-for="action in createActions" :key="action.label" type="button" class="quick__item" @click="go(action.to)">
+        <button v-for="action in createActions" :key="action.label" type="button" class="quick__item" @click="runAction(action)">
           <span class="quick__icon"><AppIcon :name="action.icon" :size="20" /></span>
           <span>{{ action.label }}</span>
           <AppIcon name="chevron-right" :size="16" class="quick__chevron" />
@@ -398,6 +503,7 @@ async function toggleScheme(): Promise<void> {
       </div>
     </AppDialog>
 
+    <HealthCheckinDialog />
     <SearchDialog v-model="searchOpen" />
     <NotificationPanel v-model="notifOpen" />
   </div>
@@ -584,6 +690,76 @@ html[data-scheme='dark'] .shell__canvas.has-image::after {
   text-overflow: ellipsis;
 }
 
+.sidebar__group {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sidebar__group-toggle {
+  border: 0;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+
+.sidebar__chevron {
+  margin-left: auto;
+  transition: transform var(--at-duration-fast) var(--at-ease);
+}
+
+.sidebar__group.is-open .sidebar__chevron {
+  transform: rotate(180deg);
+}
+
+.sidebar__children {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-left: var(--at-space-5);
+}
+
+.sidebar__link--child {
+  min-height: 38px;
+}
+
+.sidebar__flyout {
+  position: absolute;
+  left: calc(100% + 8px);
+  top: 0;
+  z-index: var(--at-z-dialog);
+  display: none;
+  min-width: 148px;
+  padding: 4px;
+  border-radius: var(--at-radius-md);
+  border: 1px solid var(--at-color-hairline);
+  background: var(--at-bg-surface);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 12%);
+}
+
+.sidebar__group:hover .sidebar__flyout,
+.sidebar__group:focus-within .sidebar__flyout {
+  display: block;
+}
+
+.sidebar__flyout-link {
+  display: flex;
+  align-items: center;
+  gap: var(--at-space-2);
+  padding: 8px 10px;
+  border-radius: var(--at-radius-md);
+  color: var(--at-color-muted);
+  font-size: var(--at-text-caption);
+  white-space: nowrap;
+}
+
+.sidebar__flyout-link:hover,
+.sidebar__flyout-link.is-active {
+  background: var(--at-bg-surface-strong);
+  color: var(--at-color-ink);
+}
+
 .sidebar__user {
   display: flex;
   align-items: center;
@@ -644,6 +820,14 @@ html[data-scheme='dark'] .shell__canvas.has-image::after {
 .shell.is-collapsed .sidebar__link {
   justify-content: center;
   padding: 0;
+}
+
+.shell.is-collapsed .sidebar__chevron {
+  display: none;
+}
+
+.shell.is-collapsed .sidebar__children {
+  display: none;
 }
 
 .shell.is-collapsed .sidebar__link.is-active::before {

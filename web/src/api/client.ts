@@ -92,14 +92,14 @@ export const api = {
   post<T>(path: string, body?: unknown, idempotencyKey?: string): Promise<T> {
     return request<T>(path, { method: 'POST', body, idempotencyKey: idempotencyKey ?? newKey() });
   },
-  patch<T>(path: string, body?: unknown): Promise<T> {
-    return request<T>(path, { method: 'PATCH', body });
+  patch<T>(path: string, body?: unknown, idempotencyKey?: string): Promise<T> {
+    return request<T>(path, { method: 'PATCH', body, idempotencyKey: idempotencyKey ?? newKey() });
   },
   put<T>(path: string, body?: unknown): Promise<T> {
     return request<T>(path, { method: 'PUT', body });
   },
-  del<T>(path: string): Promise<T> {
-    return request<T>(path, { method: 'DELETE' });
+  del<T>(path: string, query?: RequestOptions['query'], idempotencyKey?: string): Promise<T> {
+    return request<T>(path, { method: 'DELETE', query, idempotencyKey });
   },
   upload<T>(path: string, form: FormData, signal?: AbortSignal): Promise<T> {
     return request<T>(path, { method: 'POST', rawBody: form, signal });

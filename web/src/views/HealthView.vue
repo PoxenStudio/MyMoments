@@ -1,17 +1,23 @@
 <script setup lang="ts">
-import { computed, onMounted } from 'vue';
-import type { HealthChart, HealthCurrentValue, HealthRangeKey } from '@/api/health';
+import { computed, onMounted, ref } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
+import type { HealthChart, HealthCurrentValue, HealthRangeKey, HealthRecordItem } from '@/api/health';
+import { healthApi } from '@/api/health';
 import AppAvatar from '@/components/base/AppAvatar.vue';
 import AppButton from '@/components/base/AppButton.vue';
+import AppConfirmDialog from '@/components/base/AppConfirmDialog.vue';
 import AppEmptyState from '@/components/base/AppEmptyState.vue';
 import AppErrorState from '@/components/base/AppErrorState.vue';
+import AppIcon from '@/components/base/AppIcon.vue';
 import AppLoading from '@/components/base/AppLoading.vue';
 import AppSelect from '@/components/base/AppSelect.vue';
 import AppStatusTag from '@/components/base/AppStatusTag.vue';
 import HealthTrendChart from '@/components/health/HealthTrendChart.vue';
 import { useHealthStore } from '@/stores/health';
+import { useHealthCheckinStore } from '@/stores/healthCheckin';
+import { useToastStore } from '@/stores/toast';
 import { avatarUrl } from '@/utils/avatar';
-import { formatDateCN, formatShortDate } from '@/utils/chrono';
+import { formatDateCN, formatShortDate, todayISO } from '@/utils/chrono';
 import {
   healthAgeText,
   healthGenderText,
@@ -22,12 +28,54 @@ import {
 } from '@/utils/health';
 
 const store = useHealthStore();
+const checkin = useHealthCheckinStore();
+const toast = useToastStore();
+const route = useRoute();
+const router = useRouter();
 
-onMounted(() => {
-  if (store.overview.length === 0) {
-    void store.initialize();
+const deleteTarget = ref<HealthRecordItem | null>(null);
+const deleting = ref(false);
+
+onMounted(async () => {
+  await store.initialize();
+  const memberParam = Number(route.query.member);
+  if (Number.isInteger(memberParam) && memberParam > 0
+    && store.overview.some((member) => member.id === memberParam)
+    && store.selectedMemberId !== memberParam) {
+    store.selectedMemberId = memberParam;
+    await store.loadDetail();
+  }
+  const dateParam = typeof route.query.date === 'string' ? route.query.date : '';
+  if (dateParam) await store.setRange('all');
+  const checkinMember = Number(route.query.checkin);
+  if (Number.isInteger(checkinMember) && checkinMember > 0) {
+    checkin.openDialog({ memberId: checkinMember, date: dateParam || undefined });
+  }
+  if (Object.keys(route.query).length > 0) {
+    void router.replace({ query: {} });
   }
 });
+
+function openCheckin(memberId: number, date?: string): void {
+  checkin.openDialog({ memberId, date: date || todayISO() });
+}
+
+async function confirmDeleteRecord(): Promise<void> {
+  const target = deleteTarget.value;
+  const memberId = store.selectedMemberId;
+  if (!target || !memberId) return;
+  deleting.value = true;
+  try {
+    await healthApi.deleteRecord(memberId, target.id, target.version);
+    toast.push('健康记录已删除');
+    deleteTarget.value = null;
+    await store.reload();
+  } catch (err) {
+    toast.error(err instanceof Error ? err.message : '删除失败，请重试');
+  } finally {
+    deleting.value = false;
+  }
+}
 
 const summary = computed(() => store.summary);
 const selected = computed(() => store.selectedMember);
@@ -89,6 +137,11 @@ function memberLevel(member: (typeof store.overview)[number]): { tone: 'neutral'
       <div>
         <h1 class="at-page__title">健康</h1>
         <p class="at-page__subtitle">记录家人的身高、体重与日常指标，变化一眼看清。</p>
+      </div>
+      <div v-if="selected" class="at-page__actions">
+        <AppButton variant="outline" @click="openCheckin(selected.id)">
+          <AppIcon name="shield" :size="16" />为{{ selected.displayName }}打卡
+        </AppButton>
       </div>
     </header>
 
@@ -215,6 +268,10 @@ function memberLevel(member: (typeof store.overview)[number]): { tone: 'neutral'
               <header class="health__record-head">
                 <strong>{{ formatDateCN(record.recordDate, { withYear: true }) }}</strong>
                 <span v-if="record.createdBy.id !== selected.id">由 {{ record.createdBy.displayName }} 代记</span>
+                <span class="health__record-actions">
+                  <AppButton v-if="record.canEdit" size="sm" variant="ghost" @click="openCheckin(selected.id, record.recordDate)">编辑</AppButton>
+                  <AppButton v-if="record.canDelete" size="sm" variant="ghost" @click="deleteTarget = record">删除</AppButton>
+                </span>
               </header>
               <ul class="health__record-values">
                 <li v-for="value in record.values" :key="value.metricKey">
@@ -237,6 +294,17 @@ function memberLevel(member: (typeof store.overview)[number]): { tone: 'neutral'
       </template>
     </section>
   </div>
+
+  <AppConfirmDialog
+    :model-value="deleteTarget !== null"
+    title="删除这条记录？"
+    :message="deleteTarget ? `${formatDateCN(deleteTarget.recordDate, { withYear: true })} 的健康记录会被删除，且不会撤回已发送的提醒。` : ''"
+    danger
+    confirm-text="删除"
+    :loading="deleting"
+    @update:model-value="(value) => { if (!value) deleteTarget = null }"
+    @confirm="confirmDeleteRecord"
+  />
 </template>
 
 <style scoped>
@@ -485,6 +553,13 @@ function memberLevel(member: (typeof store.overview)[number]): { tone: 'neutral'
 .health__record-head strong {
   font-size: var(--at-text-body-sm);
   color: var(--at-color-body-strong);
+}
+
+.health__record-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
 }
 
 .health__record-values {

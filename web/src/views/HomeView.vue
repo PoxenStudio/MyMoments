@@ -5,6 +5,8 @@ import { greeting, todayISO } from '@/utils/chrono';
 import { useAuthStore } from '@/stores/auth';
 import { useDashboardStore } from '@/stores/dashboard';
 import { useToastStore } from '@/stores/toast';
+import { useHealthCheckinStore } from '@/stores/healthCheckin';
+import { healthApi } from '@/api/health';
 import { api, ApiError } from '@/api/client';
 import { cardRegistry } from '@/cards/registry';
 import type { OverviewData } from '@/cards/types';
@@ -43,6 +45,25 @@ interface DragState {
 
 const auth = useAuthStore();
 const dashboard = useDashboardStore();
+const checkin = useHealthCheckinStore();
+const selfToday = ref(false);
+
+async function loadSelfToday(): Promise<void> {
+  try {
+    const response = await healthApi.selfToday();
+    selfToday.value = response.hasRecord;
+  } catch {
+    selfToday.value = false;
+  }
+}
+
+function openHealthCheckin(): void {
+  checkin.openDialog({ memberId: auth.user?.id ?? null, date: todayISO() });
+}
+
+watch(() => checkin.revision, () => {
+  void loadSelfToday();
+});
 const route = useRoute();
 const router = useRouter();
 const toast = useToastStore();
@@ -490,6 +511,7 @@ onMounted(async () => {
     editing.value = true;
     void router.replace({ query: {} });
   }
+  void loadSelfToday();
   await load();
   if (editing.value) selectedId.value = displayItems.value[0]?.id ?? '';
   document.addEventListener('fullscreenchange', onFullscreenChange);
@@ -538,6 +560,9 @@ onBeforeUnmount(() => {
           <AppButton @click="exitEdit">完成</AppButton>
         </template>
         <template v-else>
+          <AppButton variant="outline" @click="openHealthCheckin">
+            <AppIcon name="shield" :size="16" />{{ selfToday ? '今日已打卡' : '健康打卡' }}
+          </AppButton>
           <AppButton @click="formOpen = true"><AppIcon name="plus" :size="16" />新建待办</AppButton>
           <AppButton variant="outline" @click="enterEdit">
             <AppIcon name="grid" :size="16" />整理首页

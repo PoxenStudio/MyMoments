@@ -1,4 +1,4 @@
-import { api } from '@/api/client';
+import { api, request } from '@/api/client';
 
 export type HealthLevel = 'normal' | 'attention' | 'recheck' | 'unjudged';
 export type HealthDirection = 'low' | 'high' | 'none';
@@ -190,6 +190,128 @@ export interface HealthSelfToday {
   hasRecord: boolean;
 }
 
+export interface HealthCheckinMember {
+  id: number;
+  displayName: string;
+  gender: 'male' | 'female' | null;
+  birthDate: string | null;
+  ageYears: number | null;
+  status: string;
+}
+
+export interface HealthCheckinValue {
+  metricKey: string;
+  value: string;
+  secondary?: string;
+  subtype?: string;
+}
+
+export interface HealthCheckinContext {
+  member: HealthCheckinMember;
+  date: string;
+  configVersion: string;
+  group: string;
+  order: string[];
+  primaryCount: number;
+  source: 'none' | 'previous' | 'existing';
+  sourceDate: string | null;
+  recordId: number | null;
+  version: number;
+  values: HealthCheckinValue[];
+  lastGlucoseSubtype: string;
+  canEdit: boolean;
+  canDelete: boolean;
+}
+
+export interface HealthDraft {
+  metricKey: string;
+  value: string;
+  secondary?: string;
+  subtype?: string;
+}
+
+export interface HealthFieldError {
+  field: string;
+  reason: string;
+}
+
+export interface HealthAssessment {
+  metricKey: string;
+  valueValid: boolean;
+  fieldErrors: HealthFieldError[];
+  level: HealthLevel;
+  direction: HealthDirection;
+  unjudgedReason?: string;
+  rangeText: string;
+  prompt: string;
+  bmi: string | null;
+  bmiLevel: string | null;
+  usedHeightDate: string | null;
+}
+
+export interface HealthAssessResponse {
+  configVersion: string;
+  stale: boolean;
+  items: HealthAssessment[];
+}
+
+export interface HealthRecordChange {
+  metricKey: string;
+  action: 'set' | 'clear';
+  value?: string;
+  secondary?: string;
+  subtype?: string;
+}
+
+export interface HealthRecordBaseValue {
+  metricKey: string;
+  value: string;
+  secondary?: string;
+  subtype?: string;
+}
+
+export interface HealthRecordWritePayload {
+  recordDate: string;
+  baseVersion: number;
+  baseValues: HealthRecordBaseValue[];
+  changes: HealthRecordChange[];
+}
+
+export interface HealthRecordWriteResponse {
+  record: HealthRecordItem;
+  evaluations: {
+    metricKey: string;
+    level: HealthLevel;
+    direction: HealthDirection;
+    prompt: string;
+    rangeText: string;
+    bmi: string | null;
+    bmiLevel: string | null;
+    usedHeightDate: string | null;
+  }[];
+  configVersion: string;
+}
+
+export interface HealthConflictDetails {
+  reason: 'record_exists' | 'version_mismatch';
+  latestVersion: number;
+  myChangedKeys: string[];
+  otherChangedKeys: string[];
+  overlapKeys: string[];
+  latestRecord: {
+    id: number;
+    recordDate: string;
+    version: number;
+    updatedBy: HealthUserRef;
+    values: { metricKey: string; value: string; secondary?: string; unit: string; subtype?: string }[];
+  } | null;
+}
+
+export interface HealthRecordDeletedDetails {
+  memberId: number;
+  recordDate: string;
+}
+
 const memberPath = (memberId: number, suffix: string): string => `/health/members/${memberId}${suffix}`;
 
 export const healthApi = {
@@ -216,5 +338,24 @@ export const healthApi = {
       cursor: params.cursor,
       limit: params.limit,
     }, signal);
+  },
+  checkinContext(memberId: number, date: string, signal?: AbortSignal): Promise<HealthCheckinContext> {
+    return api.get<HealthCheckinContext>(memberPath(memberId, '/checkin-context'), { date }, signal);
+  },
+  assess(memberId: number, recordDate: string, drafts: HealthDraft[], signal?: AbortSignal): Promise<HealthAssessResponse> {
+    return request<HealthAssessResponse>('/health/assess', {
+      method: 'POST',
+      body: { memberId, recordDate, draft: drafts },
+      signal,
+    });
+  },
+  createRecord(memberId: number, payload: HealthRecordWritePayload, idempotencyKey?: string): Promise<HealthRecordWriteResponse> {
+    return api.post<HealthRecordWriteResponse>(memberPath(memberId, '/records'), payload, idempotencyKey);
+  },
+  updateRecord(memberId: number, recordId: number, payload: HealthRecordWritePayload, idempotencyKey?: string): Promise<HealthRecordWriteResponse> {
+    return api.patch<HealthRecordWriteResponse>(`${memberPath(memberId, '/records')}/${recordId}`, payload, idempotencyKey);
+  },
+  deleteRecord(memberId: number, recordId: number, baseVersion: number): Promise<void> {
+    return api.del<void>(`${memberPath(memberId, '/records')}/${recordId}`, { baseVersion });
   },
 };

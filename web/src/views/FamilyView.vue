@@ -26,6 +26,7 @@ import AppStatusTag from '@/components/base/AppStatusTag.vue';
 import AppTabs from '@/components/base/AppTabs.vue';
 import BirthdayManager from '@/components/business/BirthdayManager.vue';
 import AvatarCropDialog from '@/components/business/AvatarCropDialog.vue';
+import FinancePartyPanel from '@/components/finance/FinancePartyPanel.vue';
 
 const auth = useAuthStore();
 const family = useFamilyStore();
@@ -94,6 +95,11 @@ const credentialsOpen = ref(false);
 const credentials = reactive({ username: '', password: '' });
 
 const editTarget = ref<User | null>(null);
+const editTab = ref<'profile' | 'finance'>('profile');
+const editTabs = [
+  { key: 'profile', label: '资料' },
+  { key: 'finance', label: '财务信息' },
+];
 const editSaving = ref(false);
 const editError = ref('');
 const editForm = reactive({
@@ -270,6 +276,7 @@ async function submitCreate(): Promise<void> {
 
 function openEdit(member: User): void {
   editTarget.value = member;
+  editTab.value = 'profile';
   editForm.displayName = member.displayName;
   editForm.relation = member.relation ?? '';
   editForm.role = member.role;
@@ -798,93 +805,59 @@ onMounted(() => {
       </template>
     </AppDialog>
 
-    <AppDialog :model-value="editTarget !== null" title="编辑成员" size="md" @update:model-value="editTarget = null">
-      <form class="at-stack" @submit.prevent="submitEdit">
-        <div v-if="auth.isAdmin" class="family__avatar-edit">
-          <button type="button" class="family__avatar-btn" :disabled="editAvatarSaving" title="更换头像" @click="chooseEditAvatar">
-            <AppAvatar
-              :name="editTarget?.displayName ?? '?'"
-              :size="52"
-              :src="avatarUrl(editTarget?.avatarKey)"
-            />
-            <span class="family__avatar-badge"><AppIcon name="camera" :size="14" /></span>
-          </button>
-          <div class="family__avatar-meta">
-            <p class="family__avatar-title">{{ editTarget?.displayName }}</p>
-            <p class="family__avatar-hint">{{ editAvatarSaving ? '正在上传…' : '点击头像为该成员更换头像' }}</p>
-          </div>
-          <input ref="editAvatarInput" type="file" accept="image/*" class="visually-hidden" @change="onEditAvatarChange" />
-        </div>
-        <AppField label="称呼" for-id="edit-display">
-          <AppInput id="edit-display" v-model="editForm.displayName" />
-        </AppField>
-        <AppField label="家庭关系" for-id="edit-relation" hint="可选择或直接输入，如爸爸、女儿">
-          <AppInput id="edit-relation" v-model="editForm.relation" list="edit-relation-options" placeholder="例如：爸爸" />
-          <datalist id="edit-relation-options">
-            <option v-for="item in relationOptions" :key="item" :value="item" />
-          </datalist>
-        </AppField>
-        <template v-if="auth.isAdmin">
-          <div class="family__grid">
-            <AppField label="公历生日月份" for-id="edit-birth-month">
-              <AppSelect
-                id="edit-birth-month"
-                v-model="editForm.birthMonth"
-                :options="birthMonthOptions"
-                placeholder="月份"
-                aria-label="公历生日月份"
+    <AppDialog :model-value="editTarget !== null" title="成员详情" size="md" @update:model-value="editTarget = null">
+      <AppTabs v-model="editTab" :tabs="editTabs" aria-label="成员信息" class="family__member-tabs" />
+      <template v-if="editTab === 'profile'">
+        <form class="at-stack" @submit.prevent="submitEdit">
+          <div v-if="auth.isAdmin" class="family__avatar-edit">
+            <button type="button" class="family__avatar-btn" :disabled="editAvatarSaving" title="更换头像" @click="chooseEditAvatar">
+              <AppAvatar
+                :name="editTarget?.displayName ?? '?'"
+                :size="52"
+                :src="avatarUrl(editTarget?.avatarKey)"
               />
-            </AppField>
-            <AppField label="公历生日日期" for-id="edit-birth-day">
-              <AppSelect
-                id="edit-birth-day"
-                v-model="editForm.birthDay"
-                :options="editBirthDays"
-                placeholder="日期"
-                aria-label="公历生日日期"
-              />
-            </AppField>
+              <span class="family__avatar-badge"><AppIcon name="camera" :size="14" /></span>
+            </button>
+            <div class="family__avatar-meta">
+              <p class="family__avatar-title">{{ editTarget?.displayName }}</p>
+              <p class="family__avatar-hint">{{ editAvatarSaving ? '正在上传…' : '点击头像为该成员更换头像' }}</p>
+            </div>
+            <input ref="editAvatarInput" type="file" accept="image/*" class="visually-hidden" @change="onEditAvatarChange" />
           </div>
-          <AppField label="出生年份" for-id="edit-birth-year" hint="不确定时可留空，只记录月日">
-            <AppInput
-              id="edit-birth-year"
-              v-model="editForm.birthYear"
-              type="number"
-              min="1900"
-              :max="new Date().getFullYear()"
-              placeholder="例如：1965"
-            />
+          <AppField label="称呼" for-id="edit-display">
+            <AppInput id="edit-display" v-model="editForm.displayName" />
           </AppField>
-          <AppCheckbox
-            v-model="editForm.birthLunarEnabled"
-            label="同时记录农历生日"
-            description="农历按平月计算，闰月不单独区分"
-          />
-          <template v-if="editForm.birthLunarEnabled">
+          <AppField label="家庭关系" for-id="edit-relation" hint="可选择或直接输入，如爸爸、女儿">
+            <AppInput id="edit-relation" v-model="editForm.relation" list="edit-relation-options" placeholder="例如：爸爸" />
+            <datalist id="edit-relation-options">
+              <option v-for="item in relationOptions" :key="item" :value="item" />
+            </datalist>
+          </AppField>
+          <template v-if="auth.isAdmin">
             <div class="family__grid">
-              <AppField label="农历月份" for-id="edit-lunar-month">
+              <AppField label="公历生日月份" for-id="edit-birth-month">
                 <AppSelect
-                  id="edit-lunar-month"
-                  v-model="editForm.birthLunarMonth"
+                  id="edit-birth-month"
+                  v-model="editForm.birthMonth"
                   :options="birthMonthOptions"
                   placeholder="月份"
-                  aria-label="农历生日月份"
+                  aria-label="公历生日月份"
                 />
               </AppField>
-              <AppField label="农历日期" for-id="edit-lunar-day">
+              <AppField label="公历生日日期" for-id="edit-birth-day">
                 <AppSelect
-                  id="edit-lunar-day"
-                  v-model="editForm.birthLunarDay"
-                  :options="editLunarDays"
+                  id="edit-birth-day"
+                  v-model="editForm.birthDay"
+                  :options="editBirthDays"
                   placeholder="日期"
-                  aria-label="农历生日日期"
+                  aria-label="公历生日日期"
                 />
               </AppField>
             </div>
-            <AppField label="农历出生年份" for-id="edit-lunar-year" hint="不确定时可留空">
+            <AppField label="出生年份" for-id="edit-birth-year" hint="不确定时可留空，只记录月日">
               <AppInput
-                id="edit-lunar-year"
-                v-model="editForm.birthLunarYear"
+                id="edit-birth-year"
+                v-model="editForm.birthYear"
                 type="number"
                 min="1900"
                 :max="new Date().getFullYear()"
@@ -892,47 +865,94 @@ onMounted(() => {
               />
             </AppField>
             <AppCheckbox
-              v-model="editForm.birthLunarReminder"
-              label="农历生日提醒"
-              description="勾选后会在农历生日当天提醒"
+              v-model="editForm.birthLunarEnabled"
+              label="同时记录农历生日"
+              description="农历按平月计算，闰月不单独区分"
             />
+            <template v-if="editForm.birthLunarEnabled">
+              <div class="family__grid">
+                <AppField label="农历月份" for-id="edit-lunar-month">
+                  <AppSelect
+                    id="edit-lunar-month"
+                    v-model="editForm.birthLunarMonth"
+                    :options="birthMonthOptions"
+                    placeholder="月份"
+                    aria-label="农历生日月份"
+                  />
+                </AppField>
+                <AppField label="农历日期" for-id="edit-lunar-day">
+                  <AppSelect
+                    id="edit-lunar-day"
+                    v-model="editForm.birthLunarDay"
+                    :options="editLunarDays"
+                    placeholder="日期"
+                    aria-label="农历生日日期"
+                  />
+                </AppField>
+              </div>
+              <AppField label="农历出生年份" for-id="edit-lunar-year" hint="不确定时可留空">
+                <AppInput
+                  id="edit-lunar-year"
+                  v-model="editForm.birthLunarYear"
+                  type="number"
+                  min="1900"
+                  :max="new Date().getFullYear()"
+                  placeholder="例如：1965"
+                />
+              </AppField>
+              <AppCheckbox
+                v-model="editForm.birthLunarReminder"
+                label="农历生日提醒"
+                description="勾选后会在农历生日当天提醒"
+              />
+            </template>
           </template>
-        </template>
-        <div v-if="auth.isAdmin" class="family__grid">
-          <AppField label="角色" for-id="edit-role">
-            <select id="edit-role" v-model="editForm.role" class="family__select">
-              <option value="member">成员</option>
-              <option value="admin">管理员</option>
-            </select>
-          </AppField>
-          <AppField v-if="editTarget && editTarget.id !== auth.user?.id" label="账号状态" for-id="edit-status">
-            <select id="edit-status" v-model="editForm.status" class="family__select">
-              <option value="active">启用</option>
-              <option value="inactive">停用</option>
-            </select>
-          </AppField>
-        </div>
-        <AppField
-          v-if="auth.isAdmin && editTarget && editTarget.id !== auth.user?.id"
-          label="显示的卡片"
-          hint="决定该成员首页显示哪些卡片，保存后立即生效"
-        >
-          <div class="family__cards" :class="{ 'is-loading': memberCardsLoading }">
-            <AppCheckbox
-              v-for="def in editableCards"
-              :key="def.id"
-              v-model="memberCards[def.id]"
-              :label="def.title"
-              :description="def.description"
-              :disabled="memberCardsLoading"
-            />
+          <div v-if="auth.isAdmin" class="family__grid">
+            <AppField label="角色" for-id="edit-role">
+              <select id="edit-role" v-model="editForm.role" class="family__select">
+                <option value="member">成员</option>
+                <option value="admin">管理员</option>
+              </select>
+            </AppField>
+            <AppField v-if="editTarget && editTarget.id !== auth.user?.id" label="账号状态" for-id="edit-status">
+              <select id="edit-status" v-model="editForm.status" class="family__select">
+                <option value="active">启用</option>
+                <option value="inactive">停用</option>
+              </select>
+            </AppField>
           </div>
-        </AppField>
-        <p v-if="editError" class="family__error" role="alert"><AppIcon name="alert" :size="16" />{{ editError }}</p>
-      </form>
+          <AppField
+            v-if="auth.isAdmin && editTarget && editTarget.id !== auth.user?.id"
+            label="显示的卡片"
+            hint="决定该成员首页显示哪些卡片，保存后立即生效"
+          >
+            <div class="family__cards" :class="{ 'is-loading': memberCardsLoading }">
+              <AppCheckbox
+                v-for="def in editableCards"
+                :key="def.id"
+                v-model="memberCards[def.id]"
+                :label="def.title"
+                :description="def.description"
+                :disabled="memberCardsLoading"
+              />
+            </div>
+          </AppField>
+          <p v-if="editError" class="family__error" role="alert"><AppIcon name="alert" :size="16" />{{ editError }}</p>
+        </form>
+      </template>
+      <FinancePartyPanel
+        v-else-if="editTarget"
+        party-type="user"
+        :party-id="editTarget.id"
+        :party-name="editTarget.displayName"
+        :party-status="editTarget.status"
+      />
       <template #footer>
-        <AppButton variant="ghost" @click="editTarget = null">取消</AppButton>
-        <AppButton :loading="editSaving" @click="submitEdit">保存</AppButton>
+        <template v-if="editTab === 'profile'">
+          <AppButton variant="ghost" @click="editTarget = null">取消</AppButton>
+          <AppButton :loading="editSaving" @click="submitEdit">保存</AppButton>
+        </template>
+        <AppButton v-else variant="ghost" @click="editTarget = null">关闭</AppButton>
       </template>
     </AppDialog>
 
@@ -994,6 +1014,10 @@ onMounted(() => {
 <style scoped>
 .family__tabs {
   margin-bottom: var(--at-space-4);
+}
+
+.family__member-tabs {
+  margin-bottom: var(--at-space-3);
 }
 
 .family__loading {

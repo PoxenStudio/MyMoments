@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -22,11 +23,41 @@ type todoFailureView struct {
 	Message  string `json:"message"`
 }
 
+type financeLazyThrottle struct {
+	mu   sync.Mutex
+	last time.Time
+}
+
+func (t *financeLazyThrottle) allow(now time.Time, interval time.Duration) bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if now.Sub(t.last) < interval {
+		return false
+	}
+	t.last = now
+	return true
+}
+
+func (s *Server) lazyFinanceMaintenance(ctx context.Context, today string) {
+	if !s.financeLazy.allow(time.Now(), 30*time.Second) {
+		return
+	}
+	if n, err := s.store.EnsureDueRecurring(ctx, today); err != nil {
+		slog.Warn("finance.lazy.recurring_failed", "error", err)
+	} else if n > 0 {
+		slog.Info("finance.lazy.recurring_posted", "count", n, "today", today)
+	}
+	if err := s.store.EnsureDueSavings(ctx, today); err != nil {
+		slog.Warn("finance.lazy.savings_failed", "error", err)
+	}
+}
+
 func (s *Server) handleFinanceMeta(w http.ResponseWriter, r *http.Request) {
 	u, _ := currentUser(r)
 	ctx := r.Context()
 	monthRaw := strings.TrimSpace(r.URL.Query().Get("month"))
 	today := s.today()
+	s.lazyFinanceMaintenance(ctx, today)
 	year, month := 0, 0
 	if monthRaw != "" {
 		t, err := time.Parse("2006-01", monthRaw)
@@ -137,6 +168,7 @@ func (s *Server) handleFinanceEntriesList(w http.ResponseWriter, r *http.Request
 
 func (s *Server) handleFinanceEntryCreate(w http.ResponseWriter, r *http.Request) {
 	u, _ := currentUser(r)
+	stashRequestBody(r)
 	var in model.FinanceEntryInput
 	if err := decodeJSON(r, &in); err != nil {
 		writeError(w, err)
@@ -335,6 +367,7 @@ func (s *Server) handleFinanceEntryPatch(w http.ResponseWriter, r *http.Request)
 		writeError(w, err)
 		return
 	}
+	stashRequestBody(r)
 	var in financeEntryPatchInput
 	if err := decodeJSON(r, &in); err != nil {
 		writeError(w, err)
@@ -823,12 +856,12 @@ func (s *Server) handleFinanceManualSettle(w http.ResponseWriter, r *http.Reques
 		writeError(w, financeErr(http.StatusNotFound, "finance_entry_not_found", "账目不存在"))
 		return
 	}
-	if !canEditEntry(u, entry) {
+	if !canManualSettleEntry(u, entry) {
 		writeError(w, financeErr(http.StatusForbidden, "finance_forbidden", "没有该账目的结清权限"))
 		return
 	}
 	if err := s.store.SetManualSettle(r.Context(), id, settled, u.ID, requestIDFrom(r)); err != nil {
-		writeError(w, mapFinanceStoreError(err, "账目不存在"))
+		writeError(w, manualSettleError(err))
 		return
 	}
 	updated, err := s.store.GetFinanceEntry(r.Context(), id)

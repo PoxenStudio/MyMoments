@@ -53,3 +53,191 @@
 ## 复核记录
 
 - 第 1 轮：架构师基于 v0.14 首轮评审，结论「需修改」；发现 11 项 P1（无 P0）：后台任务载体、媒体/HEIC 附件栈、联系人隐私与删除历史、往来勾清模型、预算按月节日覆盖、存钱周期边界、审计基础设施、通知偏好与收件人、导航/卡片/成员详情现状、权限模型与主 PRD 冲突、待办互操作生命周期。需领域专家/产品先修订 PRD（尤其 R-3/R-4/R-5/R-6/R-10/R-11 的数据契约）并对齐主 PRD，再进行第 2 轮复核后进入技术方案。
+
+---
+
+# 评审记录：实现评审（G2）
+
+- task-id：20261218-finance-prd
+- 评审角色：架构师
+- 被审产物：`02-tech-design.md`、`04-impl.md`、提交 `edb50af`/`ea5b1c1`/`79ea030` 实际代码
+- 日期：2026-12-18
+- 轮次：第 1 轮 / 最多 3 轮
+- 模型说明：技能建议 DeepSeek V4 PRO，当前会话为 DeepSeek V4.1 Flash，按用户指示继续评审
+
+## 结论
+
+不通过
+
+## 阻塞项
+
+| 编号 | 严重度 | 问题 | 依据（编号/文件:行） | 修改要求 |
+| --- | --- | --- | --- | --- |
+| R-1 | P0 | 【完整性缺失】成员与联系人「财务信息」页签前端完全缺失，服务端 `/finance/parties/{type}/{id}/finance` 已就绪但无任何界面入口，PRD §12 与 AC §19.9 无法验收。 | `02-tech-design.md:109,359`；`04-impl.md`「未完成」第 2 条；`web/src/views/FamilyView.vue`、`web/src/views/ContactDetailView.vue` 无 finance 相关代码 | 在成员详情与联系人详情补财务页签（四数字 + 未勾清优先列表 + `hasRecords=false` 隐藏），或由领域专家书面同意将该能力移出首期验收并同步修订 PRD AC。 |
+| R-2 | P1 | 【完整性缺失】设置页缺少记账相关分区：财务通知偏好（A5 承诺可逐类关闭）、成员财务查看授权、审计日志入口、档案类别管理；这些只能靠直接调 API 完成。 | `02-tech-design.md:109,330,358`；`web/src/views/SettingsView.vue` 无 finance 内容；`04-impl.md`「未完成」第 1、2 条 | 在设置页新增「记账」分区并复用 `PATCH /me/preferences`、`PATCH /family/members/{id}/finance-permission`、`GET /audit-logs`。 |
+| R-3 | P1 | 【交互不符】删除/勾清/解绑等危险操作使用 `window.confirm` 与 `window.prompt`，共 10 处，未使用仓库既有 `AppConfirmDialog`，与全站交互和 DESIGN.md 约定不一致，且 `prompt` 无法做必填校验与无障碍提示。 | `web/src/views/FinanceView.vue:185,188,230,263,548,658,680,761,772,851`；`web/src/components/base/AppConfirmDialog.vue` | 全部替换为 `AppConfirmDialog`，删除原因改为对话框内必填输入。 |
+| R-4 | P1 | 【安全】CSV 导出未对以 `= + - @` 开头的文本做前置单引号转义，存在电子表格公式注入风险；方案明确要求。 | `02-tech-design.md:350`；`internal/httpapi/handlers_finance_more.go:374-439`（无 `strings.HasPrefix` 处理） | 在写 CSV 前统一 sanitize 所有字符串列，并补用例覆盖 `=cmd`、`+1`、`-1`、`@x`。 |
+| R-5 | P1 | 【完整性缺失】导出固定 `limit=50000` 且无超限判断，超出部分被静默截断，违反方案「不静默截断、返回 `finance_export_too_large` 并引导缩小范围」。 | `02-tech-design.md:390,434`；`internal/httpapi/handlers_finance_more.go:392-394` | 先查总数或探测第 50001 条，超限返回稳定错误码与提示；前端展示对应文案。 |
+| R-6 | P1 | 【契约不一致】导出 CSV 列序与列集合和方案/PRD 不一致（实现为 日期、时间、账本、资金方向、归类、金额、退款金额、支付方式、受益成员、记账人、商家/对方、备注、标签、占用节日、来源），且 04 声称「CSV 完整列序与审计」已完成，与代码不符。 | `02-tech-design.md:350`；`internal/httpapi/handlers_finance_more.go:403`；`04-impl.md`「S6」 | 按 PRD §16.2 列序重排（含大类/子类分列），或经领域专家确认新列序并修订 PRD 与技术方案后回写 04。 |
+| R-7 | P1 | 【抽象不足】`FinanceView.vue` 单文件约 1800 行承载 8 个标签页与 6 个弹窗，未按方案拆分 `views/finance/`、`components/finance/`、`stores/finance.ts`；04 未记录该结构偏差。 | `02-tech-design.md:108`；`web/src/views/FinanceView.vue`（全文件）；`04-impl.md` | 至少按页签拆为独立组件文件并抽出共享状态，或说明单文件方案的理由与后续拆分计划并经架构确认。 |
+| R-8 | P1 | 【数据模型不一致】往来「单边勾清」实际写 `finance_entries.manual_settled_at`，而方案规定写 `finance_exchange_links(source_entry_id NULL, is_manual=1)` 且「每目标仅一条」；迁移中的 `is_manual` 列无任何写入路径成为死字段，也没有 manual 唯一约束，04 未说明该偏离。 | `02-tech-design.md:248,294`；`migrations/0004_family_finance.sql:159-170`；`internal/httpapi/handlers_finance_more.go:181-205`；`internal/store/finance_exchanges.go:120`（只写 `is_manual=0`） | 二选一并回写 02/04：①恢复链接表实现并补 manual 唯一约束；②删除 `is_manual` 死列，把「手动整体结清」在方案中改为 entry 字段语义，补状态派生与清除路径说明。 |
+| R-9 | P1 | 【幂等】`Idempotency-Key` 仅按键重放首次响应，未校验同一 key 不同请求体，方案明确要求返回冲突；04 已说明但未获确认，存在客户端误用拿到旧结果的静默风险。 | `02-tech-design.md:124,367`；`04-impl.md`「偏差」第 2 条 | 在 `idempotency_keys` 增加请求体哈希并比对，不一致返回 409；或由架构/产品书面确认接受该降级并写入方案。 |
+| R-10 | P2 | 【完整性缺失】方案要求记账页/明细页打开时轻量懒触发 `ensureDueRecurring`/`ensureSavingsPeriods`，实现只有 60 秒调度器，停机恢复后最长延迟一个 tick；04 未说明。 | `02-tech-design.md:116`；`cmd/server/main.go:60-73` | 在 `/finance/meta` 或列表入口加幂等懒触发，或补充说明并修订方案。 |
+| R-11 | P2 | 【文档追溯】02 末尾 G1 仍为「待确认」，而实现已按 A1–A7 默认口径完成；04 未记录 G1 结论与确认人/时间，追溯断链。 | `02-tech-design.md:493-502`；`04-impl.md` 全文 | 回写 G1 结论（通过/条件通过）与 A1–A7 确认结果，并在 04 引用。 |
+| R-12 | P2 | 【可追溯性】02 正文未定义 DS-1～DS-16 条目，§12 需求映射表引用的编号悬空，评审与测试无法按编号定位设计落点。 | `02-tech-design.md:461-477` | 补 DS 条目定义表（编号 → 章节/接口/表），或把映射表改为章节号引用。 |
+
+## 非阻塞建议
+
+| 编号 | 建议 | 依据 |
+| --- | --- | --- |
+| S-1 | `FinanceEntryDialog` 的 `allCategories()` 在渲染期每次调用重建数组，改为 `computed` 并缓存分类树。 | `web/src/components/business/FinanceEntryDialog.vue:allCategories` |
+| S-2 | 为 CSV 表头列序与公式注入防护补快照用例，并把「导出超限」纳入 httpapi 测试。 | `internal/httpapi/finance_test.go` |
+| S-3 | 目前 finance 只有领域与 httpapi 集成测试，建议补 store 层事务用例（勾清并发、存入合计、预算过去月锁定）。 | `internal/finance/finance_test.go`、`internal/httpapi/finance_test.go` |
+| S-4 | 记账页每次切换标签页都会重复拉取 meta/goals，建议加会话内缓存与失效策略（方案 §9 已提）。 | `web/src/views/FinanceView.vue:onMounted/onTabChange` |
+
+## 复核记录
+
+- 第 1 轮：结论「不通过」。P0 1 项（成员/联系人财务页签前端缺失），P1 8 项（设置页记账分区、危险操作交互、CSV 注入与静默截断、CSV 列序契约、页面拆分、手动勾清数据模型、幂等体校验），P2 3 项（懒触发、G1 回写、DS 编号）。已核验通过的部分：迁移表/索引/CHECK 与 §4.2 基本一致（`migrations/0004_family_finance.sql:76-123`）、家庭/个人账目与借还勾清权限矩阵、存钱期次键 `W:/M:/Y:` 与方案一致、CSV BOM+CRLF 与导出审计已落地、前端样式已统一设计令牌。
+- 第 2 轮：结论「需修改」。第 1 轮 P0/P1 全部关闭（R-1～R-10），R-11 已于 2026-12-18 获领域专家确认后关闭（A1–A7 均 Yes），R-12 关闭；新增 P2 4 项（私密联系人页签越权读取 R-13、包级可变全局 R-14、单边勾清字段语义与约束 R-15、impeccable 未执行 R-16），非阻塞 3 项（S-5～S-7）。验证结论：`go build ./...`、`go test ./...`、`npm run typecheck`、改动文件 `eslint`、`npm run build` 均通过。
+
+# 评审记录：实现评审（G2·第 2 轮）
+
+- task-id：20261218-finance-prd
+- 评审角色：架构师
+- 被审产物：`02-tech-design.md`、`04-impl.md`、工作区未提交改动
+- 日期：2026-12-18
+- 轮次：第 2 轮 / 最多 3 轮
+- 模型说明：技能建议 DeepSeek V4 PRO，当前会话为 DeepSeek V4.1 Flash；按用户指示继续评审，结论以产物与代码为准
+
+## 第 1 轮阻塞项关闭情况
+
+| 编号 | 状态 | 核验证据 |
+| --- | --- | --- |
+| R-1 | 已关闭 | `web/src/components/finance/FinancePartyPanel.vue` 提供四数字、筛选、勾清/单边/清除与预填新增；`web/src/views/FamilyView.vue` 成员详情弹窗新增「资料/财务信息」页签；`web/src/views/ContactDetailView.vue` 以 `hasFinance` 控制页签显隐 |
+| R-2 | 已关闭 | `web/src/components/business/FinanceSettingsPanel.vue` + `web/src/views/SettingsView.vue:229-231`，覆盖通知偏好、成员授权、档案类别、审计 |
+| R-3 | 已关闭 | 全仓 `window.confirm/window.prompt` 为 0；删除他人个人账目改为 `AppDialog` 内 `AppField/AppInput` 必填原因（`FinanceView.vue`） |
+| R-4 | 已关闭 | `internal/httpapi/handlers_finance_common.go:70-86`；账目/往来/存钱三处导出均调用 `sanitizeCSVRow` |
+| R-5 | 已关闭 | `internal/httpapi/handlers_finance_more.go:394-404` 探测第 50001 条并返回 422 `finance_export_too_large`；前端 `downloadCsvFile`（`web/src/api/finance.ts:3-27`）解析错误并提示 |
+| R-6 | 已关闭 | `handlers_finance_more.go:410` 表头与 PRD §16.2 逐列一致；`finance_export_test.go` 锁定列序与金额格式 |
+| R-7 | 已关闭（有偏差待回写） | `web/src/views/FinanceView.vue` 399 行；`web/src/views/finance/` 8 个页签组件 + `shared.ts` + `finance.css`；未建 02 §2.2 所列 `stores/finance.ts`，见 S-5 |
+| R-8 | 已关闭 | `migrations/0005_finance_manual_settle.sql` 删除 `is_manual`；`internal/store/finance_entries.go` 聚合与 `finance_exchanges.go:119-121,156-189` 已清理；02/design:248 改写入 entry 字段语义与状态派生 |
+| R-9 | 已关闭 | `handlers_finance_common.go:323-340` 暂存请求体哈希，`:342` 起比对并返回 409 `finance_idempotency_conflict`；四处写入口均先 `stashRequestBody`；`finance_export_test.go` 覆盖同键异体与同体重放 |
+| R-10 | 已关闭 | `handlers_finance_entries.go:26-46` 懒触发（30 秒节流），`/finance/meta` 入口调用 |
+| R-11 | 已关闭（2026-12-18 补记） | 02/design §14 已由领域专家在本次会话逐条确认 A1–A7（批注 `Ans：Yes.` 且 8 项含命名差异），结论更新为「通过」，确认方式与确认人已写入；遗留项仅为主 PRD 同步时点，不阻塞 |
+| R-12 | 已关闭 | 02/design 新增 §11.1 DS-1～DS-16 定义表，§12 映射编号可定位 |
+
+## 结论
+
+需修改
+
+## 阻塞项
+
+| 编号 | 严重度 | 类别 | 问题 | 依据（文件:行） | 修改要求 |
+| --- | --- | --- | --- | --- | --- |
+| R-13 | P2 | 其他（隐私） | 成员/联系人财务页签的两个服务端入口未做对象可读性校验：`handleFinancePartySummary` 与 `handleContactFinanceTab` 仅校验对象存在，未调用 `canReadContact`；对 `owner_scope='private'` 的联系人，任何成员只要知道 ID 就能取到该联系人姓名与 `hasRecords`，绕过联系人详情页的私密可见性。 | `internal/httpapi/handlers_finance_more.go:262-291`；`internal/httpapi/handlers_finance_exchanges.go:282-309`；`internal/httpapi/permissions.go` 中 `canReadContact` | 两个入口补 `canReadContact` 校验（不可读按 404 处理，与联系人详情一致），并补一条「他人私密联系人返回 404」的用例。 |
+| R-14 | P2 | 其他（编码规范） | 懒触发使用包级可变全局 `var financeLazyTick struct{ sync.Mutex; last time.Time }`，违反 `docs/CodingStandards.md` §6「不使用全局可变状态；确需缓存时用显式结构体持有」的必须条目。 | `internal/httpapi/handlers_finance_entries.go:26-46`；`docs/CodingStandards.md:122` | 把节流状态挂到 `Server` 结构体字段（或显式 ticker 结构体）并由装配处注入，移除包级可变变量。 |
+| R-15 | P2 | 生命周期缺失 / 抽象不足 | 单边勾清复用 `finance_entries.manual_settled_at/by` 后，与「待办手动整体结清」共用同一字段但缺少领域约束：`SetManualSettle` 不校验账目是否为往来目标（借/入）、是否存在部分勾清关联，也不校验影响行数，可对「还」记录或已部分勾清记录写入，导致 `ExchangeState` 直接判为 settled 而链接仍在；同时该动作审计为 `finance.entry.manual_settle`、权限走 `canEditEntry`，与往来页 `finance.exchange.settle/clear`+`canSettleExchange` 不一致。 | `internal/store/finance_todo.go:98-120`；`internal/httpapi/handlers_finance_more.go:188-206`；`internal/httpapi/handlers_finance_entries.go:837-860`；`internal/finance/exchange.go:65-73`；`02-tech-design.md:248` | 明确「单边勾清」与「待办手动结清」是同一语义还是两个状态；若同一语义，在 `SetManualSettle` 增加目标域校验（仅借/入）、已存在链接时的拒绝或清理策略、`RowsAffected=0` 返回 404，并统一审计动作与权限谓词；若不同语义，拆独立字段或独立链接记录。结果回写 02/design 与 04。 |
+| R-16 | P2 | 其他（交付门槛） | 本轮新增成员/联系人页签与设置页记账分区属于 Web UI 改动，但 impeccable 走查未执行；`04-impl.md` 自述「尚未执行」。按技能硬性规则与仓库 UI 规范，UI 改动需经检查通过后才可交付。 | `04-impl.md:86`；`docs/DESIGN.md` | 执行 impeccable 走查并记录结论与修复项；若走查发现问题需在 04 记录修复结果。 |
+
+## 非阻塞建议
+
+| 编号 | 建议 | 依据 |
+| --- | --- | --- |
+| S-5 | 回写 02 §2.2 的文件清单偏差：实现使用 `web/src/api/finance.ts` + 父组件持有共享状态，未建 `services/finance.ts`/`stores/finance.ts`；在 04「偏差」中补一条说明，或按方案补 Pinia store。 | `02-tech-design.md:108`；`04-impl.md` |
+| S-6 | 第 1 轮 S-2 只完成一半：已补列序与注入用例，未覆盖「导出超限」。建议加一条以 `limit+1` 探测的用例或记录不测理由。 | `internal/httpapi/finance_export_test.go`；`handlers_finance_more.go:394-404` |
+| S-7 | `manual-settle` 路由与往来勾清路由对同一 `manual_settled_at` 写入但审计动作不同，设置页审计筛选按 `action` 维度会分散；建议在 04 的「已知问题」中登记，待 R-15 定案后统一。 | `internal/httpapi/routes_finance.go:23-28,53-55` |
+
+## 待确认问题（本次会话直接提问）
+
+1. ~~G1 的 A1–A7 是否按 02/design §14 所列默认口径确认~~ → 已确认（2026-12-18，见 02/design §14 与 R-11）。
+2. 单边勾清与待办手动整体结清是否允许共用 `manual_settled_at`（由此产生 R-15 的约束缺口）？
+3. 私密联系人的财务页签数据是否要求与联系人详情同权限（推荐，即 R-13 修复）？
+4. R-7 的共享状态放在 `FinanceView` 父组件、不建 `stores/finance.ts`，是否接受并回写 02？
+
+# 评审记录：实现评审（G2·第 3 轮）
+
+- task-id：20261218-finance-prd
+- 评审角色：架构师
+- 被审产物：`02-tech-design.md`、`04-impl.md`、工作区未提交改动
+- 日期：2026-12-18
+- 轮次：第 3 轮 / 最多 3 轮
+- 模型说明：技能建议 DeepSeek V4 PRO，当前会话为 DeepSeek V4.1 Flash；按用户指示继续评审，结论以产物与代码为准
+
+## 第 2 轮阻塞项关闭情况
+
+| 编号 | 状态 | 核验证据 |
+| --- | --- | --- |
+| R-13 | 已关闭 | `internal/httpapi/handlers_finance_more.go:275-279`、`internal/httpapi/handlers_finance_exchanges.go:289-293` 均校验 `canReadContact` 且不可读返回 404；`internal/httpapi/finance_test.go:221` `TestFinancePartySummaryContactPrivacy` 覆盖他人/管理员 404 与本人 200，实测通过 |
+| R-14 | 已关闭 | `internal/httpapi/server.go:40` 新增 `financeLazy financeLazyThrottle` 字段；`internal/httpapi/handlers_finance_entries.go:26-53` 改为结构体+`allow` 方法并持锁节流；`financeLazyTick` 包级可变变量已移除 |
+| R-15 | 已关闭（遗留谓词缺陷转 R-17） | `internal/store/finance_todo.go:100-164` 事务内校验还记录/无待办 422、已有勾清链接 409、影响行数=0 返回 `ErrNotFound`，审计动作按账目领域统一；`internal/httpapi/finance_permissions.go:101-115` 与 `handlers_finance_entries.go:859`、`handlers_finance_more.go:193` 共用 `canManualSettleEntry`；`02-tech-design.md:170,181,248` 与 `docs/design/10-family-finance.md` 同步；`internal/httpapi/finance_test.go:251` 覆盖约束与审计 |
+| R-16 | 已关闭 | `04-impl.md` 记录 impeccable 上下文加载、`detect` 源码扫描（15 文件 0 发现）与 7 项修复；代码证据：`FinanceView.vue:336` 与 `FinanceRecordsTab.vue:204` 用 `at-sr-only`，`FinancePartyPanel.vue:163-166`、`FinanceCalendarTab.vue:123,131`、`FinanceBudgetTab.vue:177` 改为 `role="group"` + `aria-pressed`；渲染态元素级扫描限制已在 04 说明 |
+| S-5 | 已关闭 | `02-tech-design.md:108`、`docs/design/10-family-finance.md:108` 与 `04-impl.md:177` 已标注 `api/finance.ts` + 父组件共享状态的偏差 |
+| S-6 | 已关闭 | `internal/httpapi/finance_export_test.go:91` `TestFinanceEntriesExportTooLarge` 以 50001 条探测返回 422；`internal/store/finance_entries.go:190-204` 按 500 条分批查询，修复 32766 变量上限边界 |
+| S-7 | 已关闭 | 借/入目标在 `manual-settle` 与往来单边勾清两入口统一写 `finance.exchange.settle`/`finance.exchange.clear` |
+
+## 结论
+
+需修改
+
+## 阻塞项
+
+| 编号 | 严重度 | 类别 | 问题 | 依据（文件:行） | 修改要求 |
+| --- | --- | --- | --- | --- | --- |
+| R-17 | P1 | 其他（权限 / 破坏既有契约） | R-15 统一权限谓词时 `canManualSettleEntry` 先判管理员、后判个人账本，导致管理员可对**他人个人账目**执行 `POST/DELETE /finance/entries/{id}/manual-settle`（只要该个人账目含待办链接，store 校验通过并写入 `manual_settled_at/by`），与主规则「管理员对他人个人账目只有查看与删除权，没有编辑权」及既有 `canEditEntry` 行为冲突；前端管理员查看他人个人账目详情时 `settleState` 非空即显示「手动整体结清/撤销手动结清」按钮（`web/src/views/FinanceView.vue:343-345`），可实际点击成功。此为第 2 轮修复引入的权限回归。 | `internal/httpapi/finance_permissions.go:101-115`（105 行先 `isAdminUser` 返回 true，108 行才判断 personal）；`internal/httpapi/handlers_finance_entries.go:855-862`（`canReadEntry` 对 admin 为 true，随后 `canManualSettleEntry` 放行）；`internal/httpapi/handlers_finance_more.go:188-197`；`web/src/views/FinanceView.vue:343-345`；`docs/prd/PRD-家庭记账.md:186,329,424,1515`；`02-tech-design.md:181` | 1）`canManualSettleEntry` 将 `BookType == "personal"` 判定前置：个人账本仅 `OwnerUserID == u.ID` 可操作，管理员不得操作他人个人账目；管理员权限仅作用于家庭账本与往来记录（往来强制家庭账本）。2）补齐未通过 `canReadEntry` 时的返回一致性：往来别名 `manual:true` 入口对他人不可读个人账目按 404 或至少不泄露存在性（与账目详情入口对齐）。3）前端 `FinanceView.vue` 在 `viewingOtherPersonal` 或「个人账本且非本人」时隐藏手动结清/撤销按钮。4）回写 `02-tech-design.md:181` 与 `docs/design/10-family-finance.md:181` 的权限描述（明确管理员仅限家庭账本），`04-impl.md` 记录修复。5）新增用例：管理员对他人含待办链接的个人账目 POST 与 DELETE `manual-settle` 均被拒绝（403），本人仍可成功；`TestFinanceManualSettleConstraints` 补充该断言。 |
+
+## 非阻塞建议
+
+| 编号 | 建议 | 依据 |
+| --- | --- | --- |
+| S-8 | `02-tech-design.md:170` 与 `docs/design/10-family-finance.md:170` 对 `exchanges/settle` 的 `manual:true` 写「仅无链接的借/入目标」，实际 `SetManualSettle` 也允许含待办链接的非往来账目；建议改为「与 `manual-settle` 同一约束」以与实现和 §3.2/§4.2 描述一致。 | `02-tech-design.md:170,181,248`；`internal/store/finance_todo.go:108-129` |
+| S-9 | 存在 4 处仅用于压制未使用导入的冗余占位 `var _ = ...`（`handlers_finance_common.go:398`、`handlers_finance_entries.go:887`、`handlers_finance_stats.go:728`、`store/finance_recurring.go:360`）；虽非可变全局状态（不违反 R-14），但会掩盖真实未使用导入，建议随 R-17 修复顺手清理。 | `internal/httpapi/handlers_finance_common.go:398`；`internal/httpapi/handlers_finance_entries.go:887`；`internal/httpapi/handlers_finance_stats.go:728`；`internal/store/finance_recurring.go:360` |
+| S-10 | impeccable 源码走查与 `detect` 通过，但元素级渲染扫描（tiny-text/low-contrast、窄屏与深色主题截图）因未启动 dev server 与种子数据未执行；已在 04 登记，建议在测试阶段或手工验收时补做一次真实浏览器走查。 | `04-impl.md:105-120,182` |
+
+## 复核验证
+
+- 后端：`gofmt -l internal` 无输出；`go build ./...` 通过；`go test ./...` 全部通过（含第 2 轮新增的 3 个用例）。
+- 前端：`npm run typecheck` 通过；改动文件 `eslint` 无报错；`npm run build` 成功。
+- 文档：`02-tech-design.md` 与 `docs/design/10-family-finance.md` 的 §2.2、§3.2、§4.2 修改一致。
+
+## 轮次说明
+
+G2 已进行满 3 轮（含首次评审），第 3 轮结论仍为「需修改」（仅剩 R-17 一项 P1 权限回归，修改点集中、可定位可修）。按 `references/workflow.md`「同一环节最多 3 轮，第 3 轮仍未通过停止并请用户决定」，本轮停止并交由用户选择处理方式。
+
+# 评审记录：G2 第 3 轮收尾复核（R-17 专项）
+
+- task-id：20261218-finance-prd
+- 评审角色：架构师
+- 被审产物：`02-tech-design.md`、`04-impl.md`、工作区未提交改动
+- 日期：2026-12-18
+- 范围：用户决定破例做一次最小修复，仅复核 R-17，不扩大范围
+- 模型说明：技能建议 DeepSeek V4 PRO，当前会话为 DeepSeek V4.1 Flash；按用户指示继续评审，结论以产物与代码为准
+
+## 核验结果
+
+| 编号 | 状态 | 核验证据 |
+| --- | --- | --- |
+| R-17 | 已关闭 | 1）`internal/httpapi/finance_permissions.go:101-115` 已改为先判 `BookType == "personal"`（仅 `OwnerUserID == u.ID` 返回 true），后判管理员与家庭账本创建者/往来对象；2）`internal/httpapi/handlers_finance_more.go:193-199` 往来别名 `manual:true` 入口先 `canReadEntry`（不可读 404），再 `canManualSettleEntry`（管理员操作他人个人账目返回 403）；3）`web/src/views/FinanceView.vue:343` 按钮条件已限定 `bookType !== 'personal' || ownerUserId === auth.user?.id`；4）`02-tech-design.md:181` 与 `docs/design/10-family-finance.md:181` 权限描述已同步；5）`04-impl.md:121-127` 已记录修复与验证；6）`internal/httpapi/finance_test.go:291-312` 新增断言：管理员对他人含待办个人账目 POST/DELETE `manual-settle` 及往来别名 `manual:true` 均返回 403，本人 POST/DELETE 均返回 200，用例实测通过 |
+
+## 结论
+
+通过
+
+## 阻塞项
+
+无（P0：0，P1：0，R-17 已关闭）。
+
+## 非阻塞建议（承接第 3 轮，不阻塞进入测试阶段）
+
+| 编号 | 建议 | 依据 |
+| --- | --- | --- |
+| S-8 | `02-tech-design.md:170` 与 `docs/design/10-family-finance.md:170` 的 `exchanges/settle` `manual:true` 约束描述可与「与 `manual-settle` 同一约束」对齐（本次按最小范围未改）。 | `02-tech-design.md:170`；`internal/store/finance_todo.go:108-129` |
+| S-9 | 冗余 `var _ = ...` 占位可后续清理（本次按最小范围未改）。 | `internal/httpapi/handlers_finance_common.go:398`；`internal/httpapi/handlers_finance_entries.go:887`；`internal/httpapi/handlers_finance_stats.go:728`；`internal/store/finance_recurring.go:360` |
+| S-10 | 真实浏览器渲染态 impeccable 走查建议在测试阶段或手工验收补做。 | `04-impl.md:107-119,186` |
+
+## 复核验证
+
+- 后端：`gofmt -l internal` 无输出；`go build ./...` 通过；`go test ./...` 全部通过（`TestFinanceManualSettleConstraints` 0.49s 通过，含 R-17 新断言）。
+- 前端：`npm run typecheck` 通过；`npx eslint src/views/FinanceView.vue` 无报错；`npm run build` 成功。
+- 文档：`02-tech-design.md` 与 `docs/design/10-family-finance.md` §3.2 权限描述一致。
+
+G2 门禁通过，可进入下一阶段（测试专家编写 05-test-plan.md / 执行 06-test-report.md）。

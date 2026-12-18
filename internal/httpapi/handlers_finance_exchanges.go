@@ -230,7 +230,7 @@ func (s *Server) handleFinanceExchangeExportCSV(w http.ResponseWriter, r *http.R
 					settledAt = time.Unix(ts, 0).In(loc).Format("2006-01-02 15:04:05")
 				}
 			}
-			_ = cw.Write([]string{p.ObjectName, exchangeDirectionLabel(e), finance.FormatYuan(e.AmountCents), reason, e.EntryDate, exchangeStatusLabel(e), settledAt})
+			_ = cw.Write(sanitizeCSVRow([]string{p.ObjectName, exchangeDirectionLabel(e), finance.FormatYuan(e.AmountCents), reason, e.EntryDate, exchangeStatusLabel(e), settledAt}))
 		}
 	}
 	cw.Flush()
@@ -280,13 +280,14 @@ func (s *Server) handleMemberFinanceTab(w http.ResponseWriter, r *http.Request) 
 
 // handleContactFinanceTab 返回联系人详情页的财务信息页签数据。
 func (s *Server) handleContactFinanceTab(w http.ResponseWriter, r *http.Request) {
-	currentUser(r)
+	u, _ := currentUser(r)
 	id, err := parseID(r, "id")
 	if err != nil {
 		writeError(w, err)
 		return
 	}
-	if _, err := s.store.GetContact(r.Context(), id); err != nil {
+	c, err := s.store.GetContact(r.Context(), id)
+	if err != nil || !canReadContact(u, c) {
 		writeError(w, notFound("联系人不存在"))
 		return
 	}

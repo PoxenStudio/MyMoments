@@ -1,4 +1,32 @@
-import { api, newKey, request } from '@/api/client';
+import { ApiError, api, newKey, request } from '@/api/client';
+
+export async function downloadCsvFile(url: string, fallbackName: string): Promise<void> {
+  const res = await fetch(url, { credentials: 'same-origin' });
+  if (!res.ok) {
+    let message = '导出失败，请稍后重试';
+    let code = 'finance_export_failed';
+    try {
+      const data = (await res.json()) as { error?: { code?: string; message?: string } };
+      if (data?.error?.message) message = data.error.message;
+      if (data?.error?.code) code = data.error.code;
+    } catch {
+      // 非 JSON 响应时沿用默认提示
+    }
+    throw new ApiError(res.status, code, message);
+  }
+  const disposition = res.headers.get('Content-Disposition') ?? '';
+  const matched = disposition.match(/filename\*=UTF-8''([^;]+)/);
+  const name = matched ? decodeURIComponent(matched[1]) : fallbackName;
+  const blob = await res.blob();
+  const href = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = href;
+  link.download = name;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(href);
+}
 
 export interface FinanceCategory {
   id: number;
@@ -320,6 +348,19 @@ export interface FinanceRecord {
   attachments?: FinanceAttachment[];
 }
 
+export interface AuditLogItem {
+  id: number;
+  actorUserId: number | null;
+  actorName?: string;
+  action: string;
+  targetType: string;
+  targetId: number | null;
+  summary: string;
+  metadata?: string;
+  requestId?: string;
+  createdAt: number;
+}
+
 export interface PartySummary {
   objectType: string;
   objectId: number;
@@ -403,6 +444,8 @@ export const financeApi = {
     api.get<{ items: FinanceRecord[]; canWrite: boolean; canDelete: boolean }>('/finance/records', query),
   record: (id: number, reveal = false) => api.get<{ record: FinanceRecord; revealed: boolean }>(`/finance/records/${id}`, { reveal: reveal ? 1 : undefined }),
   recordCategories: () => api.get<{ items: { key: string; name: string; isDisabled: boolean; sortOrder: number }[] }>('/finance/record-categories'),
+  updateRecordCategory: (key: string, body: { name?: string; isDisabled?: boolean; sortOrder?: number }) =>
+    api.patch<{ items: { key: string; name: string; isDisabled: boolean; sortOrder: number }[] }>(`/finance/record-categories/${key}`, body),
   createRecord: (body: Record<string, unknown>) => api.post<{ record: FinanceRecord }>('/finance/records', body),
   updateRecord: (id: number, body: Record<string, unknown>) => api.patch<{ record: FinanceRecord }>(`/finance/records/${id}`, body),
   deleteRecord: (id: number) => api.del<void>(`/finance/records/${id}`),
@@ -444,7 +487,11 @@ export const financeApi = {
     }
     return `/api/v1/finance/exchanges/export.csv?${params.toString()}`;
   },
-  auditLogs: (query: Record<string, string | number | undefined>) => api.get<{ items: Record<string, unknown>[]; total: number }>('/audit-logs', query),
+  auditLogs: (query: Record<string, string | number | undefined>) => api.get<{ items: AuditLogItem[]; total: number }>('/audit-logs', query),
+  partySummary: (type: 'user' | 'contact', id: number, query?: Record<string, string | number | undefined>) =>
+    api.get<{ summary: PartySummary; hasRecords: boolean }>(`/finance/parties/${type}/${id}/finance`, query),
+  setMemberFinancePermission: (id: number, viewHousehold: boolean) =>
+    request<{ userId: number; financeViewHousehold: boolean }>(`/family/members/${id}/finance-permission`, { method: 'PATCH', body: { viewHousehold } }),
 };
 
 export function newKeySafe(): string {

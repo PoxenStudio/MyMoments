@@ -13,6 +13,7 @@ export interface User {
   mustChangePassword: boolean;
   relation: string | null;
   sortOrder: number;
+  financeViewHousehold?: boolean;
   createdAt?: number;
 }
 

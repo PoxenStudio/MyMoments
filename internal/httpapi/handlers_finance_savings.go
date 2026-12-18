@@ -136,6 +136,7 @@ func (s *Server) handleSavingsGoalsList(w http.ResponseWriter, r *http.Request) 
 
 func (s *Server) handleSavingsGoalCreate(w http.ResponseWriter, r *http.Request) {
 	u, _ := currentUser(r)
+	stashRequestBody(r)
 	var in model.FinanceSavingsGoalInput
 	if err := decodeJSON(r, &in); err != nil {
 		writeError(w, err)
@@ -473,7 +474,7 @@ func (s *Server) handleSavingsGoalExportCSV(w http.ResponseWriter, r *http.Reque
 		if len(p.PeriodStart) < 4 || p.PeriodStart[:4] != strconv.Itoa(year) {
 			continue
 		}
-		_ = cw.Write([]string{goal.Name, p.PeriodKey, finance.FormatYuan(p.TargetCents), finance.FormatYuan(p.SavedCents), savingsStatusLabel(p.Status)})
+		_ = cw.Write(sanitizeCSVRow([]string{goal.Name, p.PeriodKey, finance.FormatYuan(p.TargetCents), finance.FormatYuan(p.SavedCents), savingsStatusLabel(p.Status)}))
 	}
 	cw.Flush()
 	_ = s.store.WriteAudit(r.Context(), &u.ID, "finance.export.csv", "finance_savings_goal", &id,

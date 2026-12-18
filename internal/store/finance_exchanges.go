@@ -117,8 +117,8 @@ func (s *Store) CreateExchangeLinks(ctx context.Context, targetID int64, sourceI
 		linksMeta := make([]map[string]any, 0, len(plans))
 		for _, p := range plans {
 			if _, err := tx.ExecContext(ctx, `INSERT INTO finance_exchange_links
-				(target_entry_id, source_entry_id, amount_cents, is_manual, created_by, created_at)
-				VALUES (?, ?, ?, 0, ?, ?)`, targetID, p.SourceID, p.AmountCents, actor.ID, now); err != nil {
+				(target_entry_id, source_entry_id, amount_cents, created_by, created_at)
+				VALUES (?, ?, ?, ?, ?)`, targetID, p.SourceID, p.AmountCents, actor.ID, now); err != nil {
 				if strings.Contains(err.Error(), "UNIQUE") {
 					return ErrAlreadySettled
 				}
@@ -153,7 +153,7 @@ func (s *Store) ClearExchangeLinks(ctx context.Context, targetID int64, sourceID
 			}
 			where = append(where, "source_entry_id IN ("+strings.Join(ph, ",")+")")
 		}
-		rows, err := tx.QueryContext(ctx, `SELECT id, COALESCE(source_entry_id, 0), amount_cents, is_manual FROM finance_exchange_links WHERE `+strings.Join(where, " AND "), args...)
+		rows, err := tx.QueryContext(ctx, `SELECT id, COALESCE(source_entry_id, 0), amount_cents FROM finance_exchange_links WHERE `+strings.Join(where, " AND "), args...)
 		if err != nil {
 			return err
 		}
@@ -161,12 +161,11 @@ func (s *Store) ClearExchangeLinks(ctx context.Context, targetID int64, sourceID
 			id       int64
 			sourceID int64
 			amount   int64
-			manual   int
 		}
 		removed := make([]removedLink, 0)
 		for rows.Next() {
 			var l removedLink
-			if err := rows.Scan(&l.id, &l.sourceID, &l.amount, &l.manual); err != nil {
+			if err := rows.Scan(&l.id, &l.sourceID, &l.amount); err != nil {
 				rows.Close()
 				return err
 			}
@@ -186,7 +185,7 @@ func (s *Store) ClearExchangeLinks(ctx context.Context, targetID int64, sourceID
 		}
 		meta := make([]map[string]any, 0, len(removed))
 		for _, l := range removed {
-			meta = append(meta, map[string]any{"sourceEntryId": l.sourceID, "amountCents": l.amount, "manual": l.manual != 0})
+			meta = append(meta, map[string]any{"sourceEntryId": l.sourceID, "amountCents": l.amount})
 		}
 		return writeAuditEntry(ctx, tx, &AuditEntry{
 			ActorID: &actor.ID, Action: "finance.exchange.clear", TargetType: "finance_entry", TargetID: &targetID,

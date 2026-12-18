@@ -29,14 +29,15 @@ const (
 
 // Server 持有 API 依赖并注册路由。
 type Server struct {
-	cfg      config.Config
-	store    *store.Store
-	web      fs.FS
-	limiter  *loginLimiter
-	weather  *weather.Manager
-	geo      *geoip.Lookup
-	holidays *holiday.Service
-	version  string
+	cfg         config.Config
+	store       *store.Store
+	web         fs.FS
+	limiter     *loginLimiter
+	weather     *weather.Manager
+	geo         *geoip.Lookup
+	holidays    *holiday.Service
+	version     string
+	financeLazy financeLazyThrottle
 }
 
 // New 构造 HTTP 服务。

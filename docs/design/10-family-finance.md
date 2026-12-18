@@ -105,7 +105,7 @@ flowchart LR
 | `internal/httpapi/finance_permissions.go` | `canViewHouseholdFinance`、`canReadEntry`、`canEditEntry`、`canDeleteEntry`、`canManageCategory`、`canManageBudget`、`canReadSavingsGoal`、`canSettleExchange`、`canReadRecord`、`canViewAudit` 等统一判定。 |
 | `cmd/server/main.go` | 创建并启动 `jobs.Scheduler`；服务关闭时 cancel 并等待当前 tick 退出。 |
 | `internal/httpapi/handlers_dashboard.go`、`handlers_search.go`、`handlers_tokens.go`、`openapi.yaml` | 新增 `finance` 卡片摘要、搜索分支、Token scope 目录、接口与模型定义。 |
-| `web/src/views/finance/`、`components/finance/`、`services/finance.ts`、`stores/finance.ts` | 记账模块页面、组件、API 与状态。 |
+| `web/src/views/finance/`、`components/finance/`、`api/finance.ts`（会话级共享状态由 `FinanceView` 父组件与页签 props 持有，不单建 service/store，偏差见 04-impl.md） | 记账模块页面、组件与 API。 |
 | `web/src/cards/FinanceCard.vue`、`cards/registry.ts`、`router/index.ts`、`components/AppShell.vue`、`components/NotificationPanel.vue`、`views/SettingsView.vue`、`views/FamilyView.vue`、`views/ContactDetailView.vue` | 导航入口、FAB 记一笔、卡片注册、通知跳转、设置与成员/联系人页签集成。 |
 
 ### 2.3 运行时与请求链路
@@ -167,7 +167,7 @@ flowchart LR
 | `GET /api/v1/finance/savings-goals/{id}/export.csv` | 导出年度达成 CSV | 按目标可见性；他人目标不含存入人与来源收入 |
 | `GET /api/v1/finance/exchanges` | 往来台账：未勾清优先、可按对象/方向/日期/状态筛选 | 全员可见；对象类型+ID 过滤 |
 | `GET /api/v1/finance/exchange-objects?q=` | 成员+联系人对象选择器（成员在前后联系人，联系人按家庭可见且未删除） | 登录；用于表单 `{type,id}` 提交 |
-| `POST /api/v1/finance/exchanges/settle` | 勾清：`{targetEntryId, sourceEntryIds:[], manual:false}` | `canSettleExchange`；事务内校验与写链接；返回目标/来源最新状态 |
+| `POST /api/v1/finance/exchanges/settle` | 勾清：`{targetEntryId, sourceEntryIds:[], manual:false}` | `canSettleExchange`；事务内校验与写链接；`manual:true` 走 `canManualSettleEntry` 与 `SetManualSettle` 同一约束（仅无链接的借/入目标）；返回目标/来源最新状态 |
 | `DELETE /api/v1/finance/exchanges/{targetEntryId}/links` | 清除勾清（可按 `sourceEntryId` 解除单条；手动勾清也可清除） | `canSettleExchange` |
 | `GET /api/v1/finance/parties/{type}/{id}/finance` | 成员/联系人详情财务信息页签：四个数字、未勾清优先列表、是否显示页签 | 登录；联系人无关联记录返回 `hasRecords:false`（前端隐藏页签） |
 | `GET /api/v1/finance/records`、`POST /api/v1/finance/records`、`GET/PATCH/DELETE /api/v1/finance/records/{id}` | 账务档案 CRUD（类别、名称、内容、备注、可见范围、排序） | 查看：默认仅 admin/finance viewer，`visibility=family` 全员；增改：admin/finance viewer；删除：仅 admin |
@@ -178,7 +178,7 @@ flowchart LR
 | `GET /api/v1/search?q=` | 搜索扩展 `finance` 类型：归类、备注、商家/对方、标签、往来对象、模板名、档案名/内容、金额精确匹配 | 各结果逐项权限过滤，摘要不泄露他人个人账目金额 |
 | `POST /api/v1/finance/entries/{id}/todo-links/retry` | 重新生成缺失待办 | 可编辑账目者；幂等 |
 | `DELETE /api/v1/finance/entry-todo-links/{id}` | 解除某成员与账目的待办关联 | 记账人/管理员；保留待办但不再回写结账状态 |
-| `POST /api/v1/finance/entries/{id}/manual-settle`、`DELETE /api/v1/finance/entries/{id}/manual-settle` | 手动整体结清/撤销手动结清 | 记账人/管理员；写审计 |
+| `POST /api/v1/finance/entries/{id}/manual-settle`、`DELETE /api/v1/finance/entries/{id}/manual-settle` | 手动整体结清/撤销手动结清（单边勾清与待办手动整体结清共用） | `canManualSettleEntry`（个人账本仅归属人本人；管理员仅限家庭账本与往来记录；家庭账本创建者；往来对象为本人）；仅未勾清的借/入目标或含待办链接的账目可结清，还记录与无待办账目 422、已有勾清关联 409、不存在 404；写审计（借/入目标 `finance.exchange.settle`/`finance.exchange.clear`，待办账目 `finance.entry.manual_settle`/`_clear`） |
 
 ### 3.3 关键请求/响应契约
 
@@ -245,7 +245,7 @@ flowchart LR
 | `finance_entry_tags` | `entry_id, tag, PRIMARY KEY(entry_id, tag)`；`INDEX(tag, entry_id)`；标签去空格、最多 5 个由服务端校验。 |
 | `finance_entry_todo_links` | `id, entry_id, member_user_id, task_id UNIQUE, settled_by NULL, settled_at NULL, created_at`；`UNIQUE(entry_id, member_user_id)`；`ON DELETE CASCADE` entry/task 由服务清理时触发。 |
 | `finance_entry_attachments` | `id, entry_id, client_key, storage_key UNIQUE, original_name, mime_type, size_bytes, created_by, created_at, position`；`UNIQUE(entry_id, client_key)`；`ON DELETE CASCADE`。 |
-| `finance_exchange_links` | `id, target_entry_id, source_entry_id NULL, amount_cents>0, is_manual, created_by, created_at`；`UNIQUE(source_entry_id) WHERE source_entry_id IS NOT NULL`；`INDEX(target_entry_id)`；手动勾清为 `source_entry_id NULL`，每目标仅一条。 |
+| `finance_exchange_links` | `id, target_entry_id, source_entry_id, amount_cents>0, created_by, created_at`；`UNIQUE(target_entry_id, source_entry_id)`；`UNIQUE(source_entry_id)`；`INDEX(target_entry_id)`。只记录「还」对「借/入」的核销明细；**手动整体结清不写本表**，使用 `finance_entries.manual_settled_at / manual_settled_by`（偏离说明见 04-impl.md，migration 0005 已删除原 `is_manual` 死列）。状态派生：`manual_settled_at` 非空或 `SUM(amount_cents) >= 目标金额` 为已勾清，`0 < SUM < 目标金额` 为部分勾清；手动结清仅允许两类账目：①往来的借/入目标且尚无核销链接（单边勾清）；②存在 `finance_entry_todo_links` 的账目（待办手动整体结清）；还记录、已有链接的目标、无待办的普通账目在 `SetManualSettle` 事务内拒绝（422/409），更新影响行数=0 返回 404。撤销手动结清清空两列后重算；清除勾清仅在无 `source_entry_id` 时一并清空手动结清标记。审计动作按账目领域统一：借/入目标写 `finance.exchange.settle`/`finance.exchange.clear`（`metadata.manual=true`），待办账目写 `finance.entry.manual_settle`/`finance.entry.manual_settle_clear`。 |
 | `finance_recurring_templates` | `id, name, book_type, owner_user_id NULL, created_by, direction, direction 限 expense/income/transfer, category_id, amount_cents, payment_method, beneficiary_user_id, recur_unit(day/week/month/quarter/year/custom), interval_n DEFAULT 1, weekday NULL, day_of_month NULL, month_of_year NULL, start_date, end_type(never/until_date/count), end_date NULL, max_occurrences NULL, auto_post, reminder_offset_days(0/1/3/7), note, status(active/paused), paused_at, resume_floor_date, last_error, last_attempt_at, created_at, updated_at`；`owner_user_id` 为模板归属（个人模板）。 |
 | `finance_recurring_skips` | `template_id, period_key, skipped_at, skipped_by, reason(user_delete/manual_skip/pause_catchup) PRIMARY KEY(template_id, period_key)`。 |
 | `finance_budget_settings` | 单家庭单行（`id=1`）：`base_budget_cents, enabled, reminders_enabled, updated_by, updated_at`；排除归类另表。 |
@@ -456,6 +456,27 @@ flowchart LR
 
 建议每个 S 阶段补充对应 Go 单测（store/domain/权限/任务幂等）与集成测试；前端交互验收覆盖 PRD §19.1–§19.13。
 
+## 11.1 设计条目定义（DS）
+
+| 编号 | 主题 | 对应章节 | 主要落点 |
+|---|---|---|---|
+| DS-1 | 账目与账本模型 | §5、§4.2 | `finance_entries` 表与 CHECK 组合；`/finance/entries` CRUD；本周起算与金额分整数 |
+| DS-2 | 归类树与常用偏好 | §7 | `finance_categories`、`finance_category_prefs`；两级结构、停用、迁移与内置保护 |
+| DS-3 | 附件与媒体处理 | §5.6、§6.4 | `internal/media`（HEIC 转码/缩略图）；`finance_entry_attachments`；`/finance/attachments/{id}` |
+| DS-4 | 周期收支与调度 | §8 | `finance_recurring_templates/skips`；`internal/jobs` 周期补记；`/finance/recurring-templates*` |
+| DS-5 | 预算与节日 | §9 | `finance_budget_*` 表；年度物化、逐月调整、节日失效归属；`/finance/budget*` |
+| DS-6 | 存钱目标与期次 | §10 | `finance_savings_goals/periods/deposits`；期次边界、宽限期、手动标记；`/finance/savings-goals*` |
+| DS-7 | 账务档案 | §11 | `finance_records`、`finance_record_attachments`；掩码与 reveal 审计；`/finance/records*` |
+| DS-8 | 往来与勾清 | §12 | `finance_exchange_links`；`PlanSettlement` 按剩余额度核销；单边勾清走 `manual_settled_*`；`/finance/exchanges*` |
+| DS-9 | 统计与财务日历 | §13、§14 | `/finance/stats`、`/finance/calendar`、`/finance/calendar/day`；退款净额与预算行隔离 |
+| DS-10 | 幂等与并发 | §7 | `idempotency_keys`（含 `request_hash`）；唯一索引兜底；事务与并发冲突文案 |
+| DS-11 | 待办联动 | §6.2 | `finance_entry_todo_links`；完成/撤销钩子、手动结清、删除/解绑、重试补建 |
+| DS-12 | 通知与偏好 | §6.3 | `inbox_notifications` 的 `source_type`/`idempotency_key`；`user_preferences.notification_prefs.finance` |
+| DS-13 | 权限与 Token scope | §8 | `isFinanceViewer`/`canReadEntry` 等谓词；`/family/members/{id}/finance-permission`；`finance` scope 目录 |
+| DS-14 | 搜索、导出与 OpenAPI | §6.6、§16 | `searchFinance`；CSV 列序/BOM/注入防护/5 万行保护；`openapi.yaml` |
+| DS-15 | 导航、卡片与入口 | §4 | `web/src/router`、`FinanceView` 页签、FAB 记一笔、首页 `finance` 卡片注册 |
+| DS-16 | 迁移、审计与容量 | §17、§6.5 | `audit_logs` 与写入服务；家庭容量并集统计；迁移 0004/0005 |
+
 ## 12. 需求映射
 
 | 需求（PRD 章节/验收） | 设计条目 | 验证方式 |
@@ -492,11 +513,18 @@ flowchart LR
 
 ## 14. 领域专家确认（G1）
 
-- 结论：待确认
+- 结论：通过（A1–A7 已获领域专家逐条确认，见下）
 - 轮次：第 1 轮
-- 待确认项：
-  1. 确认 §1.3 中 A1–A7 产品默认口径（联系人可见性、勾清规则、节日失效归属、存钱周期边界、通知收件人、管理员个人账目例外与摘要字段、待办删除不恢复）。
-  2. 确认是否接受本方案中与 PRD §17“建议实体”的命名/拆分差异（如 `users.finance_view_household`、`finance_budget_month_festivals`、`finance_exchange_links`）。
-  3. 确认主 PRD 隐私规则与导航/通知设置的同步修订责任人与时点。
-- 阻塞项：
-  1. 无代码阻塞；产品口径未确认前不进入实现阶段（按 anythings-dev 流程需 G1 通过后由开发工程师实施）。
+- 确认方式：2026-12-18 用户在本会话确认（在 `artifacts/20261218-finance-prd/02-tech-design.md` §14 对 A1–A7 逐条批注 `Ans：Yes.`），确认人：领域专家（用户）
+- 口径确认结果（逐条对照见 `04-impl.md`「G1 口径对照」）：
+  1. A1 联系人可见性：往来对象只允许家庭可见且未删除的联系人（私密联系人拒绝）。 Ans：Yes.
+  2. A2 勾清规则：一条还只核销一条目标、允许部分核销并按剩余额度封顶；单边勾清用 `manual_settled_at/by` 记录。 Ans：Yes.
+  3. A3 节日失效归属：节日当月停用/删除后已标记账目归基础并返回 `ignoredFestivalMarks`。 Ans：Yes.
+  4. A4 存钱周期边界：期次键 `W:/M:/Y:` + 周期起始日；首期从开始日期对齐；宽限期内可重算。 Ans：Yes.
+  5. A5 通知收件人：家庭级事件逐活跃成员写入并读取个人偏好开关。 Ans：Yes.
+  6. A6 管理员个人账目例外：管理员可查看/删除他人个人账目，删除必填原因并写审计；目标归属人只看到来源收入摘要四字段。 Ans：Yes.
+  7. A7 待办删除不恢复：待办删除只解除关联，不提供恢复；账目删除时取消未完成待办。 Ans：Yes.
+  8. 命名/拆分差异（`users.finance_view_household`、`finance_budget_month_festivals`、`finance_exchange_links`）按本方案实施。 Ans：Yes.
+- 遗留事项（不阻塞 G1）：
+  1. 主 PRD 隐私规则与导航/通知设置的同步修订责任人与时点仍待产品侧确定。
+- 阻塞项：无。

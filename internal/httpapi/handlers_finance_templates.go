@@ -187,6 +187,7 @@ func (s *Server) handleRecurringTemplatesList(w http.ResponseWriter, r *http.Req
 
 func (s *Server) handleRecurringTemplateCreate(w http.ResponseWriter, r *http.Request) {
 	u, _ := currentUser(r)
+	stashRequestBody(r)
 	var in recurringTemplateInput
 	if err := decodeJSON(r, &in); err != nil {
 		writeError(w, err)

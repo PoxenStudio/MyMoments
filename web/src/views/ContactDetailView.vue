@@ -7,7 +7,10 @@ import AppConfirmDialog from '@/components/base/AppConfirmDialog.vue';
 import AppErrorState from '@/components/base/AppErrorState.vue';
 import AppIconButton from '@/components/base/AppIconButton.vue';
 import AppStatusTag from '@/components/base/AppStatusTag.vue';
+import AppTabs, { type TabItem } from '@/components/base/AppTabs.vue';
 import ContactFormDialog from '@/components/business/ContactFormDialog.vue';
+import FinancePartyPanel from '@/components/finance/FinancePartyPanel.vue';
+import { financeApi } from '@/api/finance';
 import { ApiError } from '@/api/client';
 import { useContactsStore, type ContactAssociations } from '@/stores/contacts';
 import { useToastStore } from '@/stores/toast';
@@ -22,6 +25,12 @@ const toast = useToastStore();
 const contact = ref<Contact | null>(null);
 const loading = ref(true);
 const notFound = ref(false);
+const tab = ref('profile');
+const hasFinance = ref(false);
+const tabs = computed<TabItem[]>(() => [
+  { key: 'profile', label: '资料' },
+  { key: 'finance', label: '财务信息' },
+]);
 const editOpen = ref(false);
 const deleting = ref(false);
 const deleteLoading = ref(false);
@@ -54,11 +63,22 @@ async function load(): Promise<void> {
   loading.value = true;
   try {
     contact.value = await store.get(id.value);
+    void loadFinanceTab();
   } catch (err) {
     if (err instanceof ApiError && err.status === 404) notFound.value = true;
     else toast.error('联系人加载失败');
   } finally {
     loading.value = false;
+  }
+}
+
+async function loadFinanceTab(): Promise<void> {
+  try {
+    const res = await financeApi.partySummary('contact', id.value);
+    hasFinance.value = res.hasRecords;
+    if (!res.hasRecords && tab.value === 'finance') tab.value = 'profile';
+  } catch {
+    hasFinance.value = false;
   }
 }
 
@@ -116,53 +136,61 @@ onMounted(load);
         </div>
       </header>
 
-      <section class="panel at-card">
-        <h2 class="panel__title">联系方式</h2>
-        <ul class="lines">
-          <li v-if="!contact.items.length" class="lines__empty">暂无联系方式</li>
-          <li v-for="(it, i) in contact.items" :key="i" class="line">
-            <span class="line__k">{{ it.label ?? itemLabel(it.kind) }}</span>
-            <span class="line__v">{{ it.value }}</span>
-            <AppStatusTag v-if="it.isPrimaryCall" tone="brand">主叫</AppStatusTag>
-            <AppStatusTag v-if="it.isPrimarySms" tone="brand">短信</AppStatusTag>
-          </li>
-          <li v-if="contact.wechat" class="line"><span class="line__k">微信</span><span class="line__v">{{ contact.wechat }}</span></li>
-          <li v-if="contact.officePhone" class="line"><span class="line__k">办公</span><span class="line__v">{{ contact.officePhone }}</span></li>
-        </ul>
-      </section>
+      <AppTabs v-if="hasFinance" v-model="tab" :tabs="tabs" aria-label="联系人信息" class="contact-tabs" />
 
-      <section class="panel at-card">
-        <h2 class="panel__title">重要信息</h2>
-        <ul class="lines">
-          <li v-if="birthdayLabel(contact)" class="line"><span class="line__k">生日</span><span class="line__v">{{ birthdayLabel(contact) }}</span></li>
-          <li v-if="contact.note" class="line line--stack"><span class="line__k">备注</span><span class="line__v">{{ contact.note }}</span></li>
-        </ul>
-      </section>
+      <template v-if="tab === 'profile'">
+        <section class="panel at-card">
+          <h2 class="panel__title">联系方式</h2>
+          <ul class="lines">
+            <li v-if="!contact.items.length" class="lines__empty">暂无联系方式</li>
+            <li v-for="(it, i) in contact.items" :key="i" class="line">
+              <span class="line__k">{{ it.label ?? itemLabel(it.kind) }}</span>
+              <span class="line__v">{{ it.value }}</span>
+              <AppStatusTag v-if="it.isPrimaryCall" tone="brand">主叫</AppStatusTag>
+              <AppStatusTag v-if="it.isPrimarySms" tone="brand">短信</AppStatusTag>
+            </li>
+            <li v-if="contact.wechat" class="line"><span class="line__k">微信</span><span class="line__v">{{ contact.wechat }}</span></li>
+            <li v-if="contact.officePhone" class="line"><span class="line__k">办公</span><span class="line__v">{{ contact.officePhone }}</span></li>
+          </ul>
+        </section>
 
-      <section v-if="contact.reminders.length || (contact.birthdayMonth && contact.birthdayDay)" class="panel at-card">
-        <h2 class="panel__title">问候与待办</h2>
-        <ul class="lines">
-          <li v-if="contact.birthdayMonth && contact.birthdayDay" class="line">
-            <span class="line__k">生日祝福</span>
-            <span class="line__v">{{ contact.showInCalendar ? '生日当天显示在家庭日历与首页' : '未启用' }}</span>
-            <AppStatusTag :tone="contact.showInCalendar ? 'brand' : 'neutral'">{{ contact.showInCalendar ? '启用' : '未启用' }}</AppStatusTag>
-          </li>
-          <li v-for="r in contact.reminders" :key="r.id" class="line">
-            <span class="line__k">{{ reminderKindLabel(r.kind) }}</span>
-            <span class="line__v">{{ r.title || r.frequency || '—' }}</span>
-            <AppStatusTag :tone="r.enabled ? 'brand' : 'neutral'">{{ r.enabled ? '启用' : '未启用' }}</AppStatusTag>
-          </li>
-        </ul>
-      </section>
+        <section class="panel at-card">
+          <h2 class="panel__title">重要信息</h2>
+          <ul class="lines">
+            <li v-if="birthdayLabel(contact)" class="line"><span class="line__k">生日</span><span class="line__v">{{ birthdayLabel(contact) }}</span></li>
+            <li v-if="contact.note" class="line line--stack"><span class="line__k">备注</span><span class="line__v">{{ contact.note }}</span></li>
+          </ul>
+        </section>
 
-      <section v-if="contact.relations.length" class="panel at-card">
-        <h2 class="panel__title">关联</h2>
-        <ul class="lines">
-          <li v-for="(r, i) in contact.relations" :key="i" class="line">
-            <span class="line__k">{{ r.relation || '关联' }}</span>
-            <span class="line__v">{{ r.relatedName }}</span>
-          </li>
-        </ul>
+        <section v-if="contact.reminders.length || (contact.birthdayMonth && contact.birthdayDay)" class="panel at-card">
+          <h2 class="panel__title">问候与待办</h2>
+          <ul class="lines">
+            <li v-if="contact.birthdayMonth && contact.birthdayDay" class="line">
+              <span class="line__k">生日祝福</span>
+              <span class="line__v">{{ contact.showInCalendar ? '生日当天显示在家庭日历与首页' : '未启用' }}</span>
+              <AppStatusTag :tone="contact.showInCalendar ? 'brand' : 'neutral'">{{ contact.showInCalendar ? '启用' : '未启用' }}</AppStatusTag>
+            </li>
+            <li v-for="r in contact.reminders" :key="r.id" class="line">
+              <span class="line__k">{{ reminderKindLabel(r.kind) }}</span>
+              <span class="line__v">{{ r.title || r.frequency || '—' }}</span>
+              <AppStatusTag :tone="r.enabled ? 'brand' : 'neutral'">{{ r.enabled ? '启用' : '未启用' }}</AppStatusTag>
+            </li>
+          </ul>
+        </section>
+
+        <section v-if="contact.relations.length" class="panel at-card">
+          <h2 class="panel__title">关联</h2>
+          <ul class="lines">
+            <li v-for="(r, i) in contact.relations" :key="i" class="line">
+              <span class="line__k">{{ r.relation || '关联' }}</span>
+              <span class="line__v">{{ r.relatedName }}</span>
+            </li>
+          </ul>
+        </section>
+      </template>
+
+      <section v-else class="panel at-card">
+        <FinancePartyPanel party-type="contact" :party-id="id" :party-name="contact.name" />
       </section>
     </template>
 
@@ -224,6 +252,9 @@ onMounted(load);
 }
 .panel {
   padding: var(--at-space-5);
+  margin-bottom: var(--at-space-4);
+}
+.contact-tabs {
   margin-bottom: var(--at-space-4);
 }
 .panel__title {

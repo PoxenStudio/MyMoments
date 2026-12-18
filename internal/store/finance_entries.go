@@ -188,6 +188,20 @@ func (s *Store) loadEntryDetails(ctx context.Context, e *model.FinanceEntry) err
 }
 
 func (s *Store) loadEntryExtras(ctx context.Context, entries []*model.FinanceEntry) error {
+	const batchSize = 500
+	for start := 0; start < len(entries); start += batchSize {
+		end := start + batchSize
+		if end > len(entries) {
+			end = len(entries)
+		}
+		if err := s.loadEntryExtrasBatch(ctx, entries[start:end]); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (s *Store) loadEntryExtrasBatch(ctx context.Context, entries []*model.FinanceEntry) error {
 	if len(entries) == 0 {
 		return nil
 	}
@@ -269,26 +283,19 @@ func (s *Store) loadEntryExtras(ctx context.Context, entries []*model.FinanceEnt
 		return err
 	}
 
-	type exAgg struct {
-		settled int64
-		manual  bool
-	}
-	targetAgg := map[int64]exAgg{}
-	xrows, err := s.DB.QueryContext(ctx, `SELECT target_entry_id, COALESCE(SUM(amount_cents), 0), COALESCE(MAX(is_manual), 0)
+	targetAgg := map[int64]int64{}
+	xrows, err := s.DB.QueryContext(ctx, `SELECT target_entry_id, COALESCE(SUM(amount_cents), 0)
 		FROM finance_exchange_links WHERE target_entry_id IN (`+in+`) GROUP BY target_entry_id`, ids...)
 	if err != nil {
 		return err
 	}
 	for xrows.Next() {
-		var eid int64
-		var agg exAgg
-		var manual int
-		if err := xrows.Scan(&eid, &agg.settled, &manual); err != nil {
+		var eid, settled int64
+		if err := xrows.Scan(&eid, &settled); err != nil {
 			xrows.Close()
 			return err
 		}
-		agg.manual = manual != 0
-		targetAgg[eid] = agg
+		targetAgg[eid] = settled
 	}
 	xrows.Close()
 	if err := xrows.Err(); err != nil {
@@ -329,13 +336,17 @@ func (s *Store) loadEntryExtras(ctx context.Context, entries []*model.FinanceEnt
 			e.SettleState = "unsettled"
 		}
 		if finance.IsExchangeTarget(e.Domain, e.Direction) {
-			x := targetAgg[e.ID]
-			e.SettledCents = x.settled
-			e.OutstandingCents = e.AmountCents - x.settled
+			settled := targetAgg[e.ID]
+			manual := e.ManualSettledAt != nil
+			if manual {
+				settled = e.AmountCents
+			}
+			e.SettledCents = settled
+			e.OutstandingCents = e.AmountCents - settled
 			if e.OutstandingCents < 0 {
 				e.OutstandingCents = 0
 			}
-			e.ExchangeState = finance.ExchangeState(e.AmountCents, x.settled, x.manual)
+			e.ExchangeState = finance.ExchangeState(e.AmountCents, settled, manual)
 		} else if finance.IsExchangeSource(e.Domain, e.Direction) {
 			if sourceLinked[e.ID] {
 				e.ExchangeState = "settled"

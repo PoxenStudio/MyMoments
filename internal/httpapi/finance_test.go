@@ -217,3 +217,141 @@ func TestFinanceBudgetAndSavingsBasics(t *testing.T) {
 		t.Fatalf("update budget month: %d %v", status, upd)
 	}
 }
+
+func TestFinancePartySummaryContactPrivacy(t *testing.T) {
+	base, admin, _ := setupHousehold(t)
+	alice, _ := addMember(t, base, admin, "alice", "小爱")
+	bob, _ := addMember(t, base, admin, "bob", "小博")
+	status, created := call(t, alice, http.MethodPost, base+"/contacts", map[string]any{
+		"name": "私密联系人", "ownerScope": "private",
+	})
+	if status != http.StatusCreated {
+		t.Fatalf("create private contact: %d %v", status, created)
+	}
+	contactID := int64(created["contact"].(map[string]any)["id"].(float64))
+	tabURL := fmt.Sprintf("%s/contacts/%d/finance", base, contactID)
+	partyURL := fmt.Sprintf("%s/finance/parties/contact/%d/finance", base, contactID)
+	if status, _ := call(t, bob, http.MethodGet, tabURL, nil); status != http.StatusNotFound {
+		t.Fatalf("expected 404 for private contact finance tab, got %d", status)
+	}
+	if status, _ := call(t, bob, http.MethodGet, partyURL, nil); status != http.StatusNotFound {
+		t.Fatalf("expected 404 for private contact party summary, got %d", status)
+	}
+	if status, _ := call(t, admin, http.MethodGet, tabURL, nil); status != http.StatusNotFound {
+		t.Fatalf("expected 404 for admin on others private contact, got %d", status)
+	}
+	if status, _ := call(t, alice, http.MethodGet, tabURL, nil); status != http.StatusOK {
+		t.Fatalf("owner should read private contact finance tab, got %d", status)
+	}
+	if status, _ := call(t, alice, http.MethodGet, partyURL, nil); status != http.StatusOK {
+		t.Fatalf("owner should read private contact party summary, got %d", status)
+	}
+}
+
+func TestFinanceManualSettleConstraints(t *testing.T) {
+	base, admin, _ := setupHousehold(t)
+	memberA, _ := addMember(t, base, admin, "alice", "小爱")
+	memberB, bobID := addMember(t, base, admin, "bob", "小博")
+	date := todayString()
+	status, meta := call(t, memberA, http.MethodGet, base+"/finance/meta", nil)
+	if status != http.StatusOK {
+		t.Fatalf("meta: %d %v", status, meta)
+	}
+	var expenseCatID int64
+	for _, raw := range meta["categories"].([]any) {
+		c := raw.(map[string]any)
+		if c["appliesTo"] == "expense" {
+			expenseCatID = int64(c["id"].(float64))
+			break
+		}
+	}
+	createEntry := func(payload map[string]any, label string) int64 {
+		t.Helper()
+		st, body := call(t, memberA, http.MethodPost, base+"/finance/entries", payload)
+		if st != http.StatusCreated {
+			t.Fatalf("create %s: %d %v", label, st, body)
+		}
+		return int64(body["entry"].(map[string]any)["id"].(float64))
+	}
+	borrowID := createEntry(map[string]any{
+		"bookType": "family", "domain": "loan", "direction": "borrow", "stance": "receivable",
+		"objectType": "user", "objectId": bobID, "amountCents": 5000, "entryDate": date, "paymentMethod": "cash",
+	}, "borrow")
+	returnID := createEntry(map[string]any{
+		"bookType": "family", "domain": "loan", "direction": "return", "stance": "receivable",
+		"objectType": "user", "objectId": bobID, "amountCents": 3000, "entryDate": date, "paymentMethod": "cash",
+	}, "return")
+	expenseID := createEntry(map[string]any{
+		"bookType": "family", "domain": "family", "direction": "expense",
+		"categoryId": expenseCatID, "amountCents": 800, "entryDate": date,
+	}, "expense")
+	personalID := createEntry(map[string]any{
+		"bookType": "personal", "domain": "family", "direction": "expense",
+		"categoryId": expenseCatID, "amountCents": 600, "entryDate": date,
+		"todoMembers": []int64{bobID},
+	}, "personal with todo")
+
+	personalSettleURL := fmt.Sprintf("%s/finance/entries/%d/manual-settle", base, personalID)
+	if status, _ := call(t, admin, http.MethodPost, personalSettleURL, nil); status != http.StatusForbidden {
+		t.Fatalf("expected admin forbidden on other personal entry, got %d", status)
+	}
+	if status, _ := call(t, admin, http.MethodDelete, personalSettleURL, nil); status != http.StatusForbidden {
+		t.Fatalf("expected admin forbidden undo on other personal entry, got %d", status)
+	}
+	status, aliasPersonal := call(t, admin, http.MethodPost, base+"/finance/exchanges/settle", map[string]any{
+		"targetEntryId": personalID, "manual": true,
+	})
+	if status != http.StatusForbidden {
+		t.Fatalf("expected admin forbidden unilateral settle on other personal entry: %d %v", status, aliasPersonal)
+	}
+	if status, _ := call(t, memberA, http.MethodPost, personalSettleURL, nil); status != http.StatusOK {
+		t.Fatalf("owner manual settle personal entry: %d", status)
+	}
+	if status, _ := call(t, memberA, http.MethodDelete, personalSettleURL, nil); status != http.StatusOK {
+		t.Fatalf("owner undo personal entry: %d", status)
+	}
+
+	borrowSettleURL := fmt.Sprintf("%s/finance/entries/%d/manual-settle", base, borrowID)
+	status, settle := call(t, memberB, http.MethodPost, borrowSettleURL, nil)
+	if status != http.StatusOK {
+		t.Fatalf("manual settle borrow as object user: %d %v", status, settle)
+	}
+	if settle["entry"].(map[string]any)["exchangeState"] != "settled" {
+		t.Fatalf("expected settled exchange state: %v", settle)
+	}
+	status, logs := call(t, admin, http.MethodGet, fmt.Sprintf("%s/audit-logs?action=finance.exchange.settle&targetId=%d", base, borrowID), nil)
+	if status != http.StatusOK || len(logs["items"].([]any)) == 0 {
+		t.Fatalf("expected finance.exchange.settle audit for manual settle: %d %v", status, logs)
+	}
+	status, undo := call(t, memberA, http.MethodDelete, borrowSettleURL, nil)
+	if status != http.StatusOK || undo["entry"].(map[string]any)["manualSettledAt"] != nil {
+		t.Fatalf("undo manual settle: %d %v", status, undo)
+	}
+	status, logs = call(t, admin, http.MethodGet, fmt.Sprintf("%s/audit-logs?action=finance.exchange.clear&targetId=%d", base, borrowID), nil)
+	if status != http.StatusOK || len(logs["items"].([]any)) == 0 {
+		t.Fatalf("expected finance.exchange.clear audit for manual undo: %d %v", status, logs)
+	}
+
+	if status, _ := call(t, memberA, http.MethodPost, fmt.Sprintf("%s/finance/entries/%d/manual-settle", base, returnID), nil); status != http.StatusUnprocessableEntity {
+		t.Fatalf("expected 422 for return entry manual settle, got %d", status)
+	}
+	if status, _ := call(t, memberA, http.MethodPost, fmt.Sprintf("%s/finance/entries/%d/manual-settle", base, expenseID), nil); status != http.StatusUnprocessableEntity {
+		t.Fatalf("expected 422 for entry without todo links, got %d", status)
+	}
+
+	status, settled := call(t, memberA, http.MethodPost, base+"/finance/exchanges/settle", map[string]any{
+		"targetEntryId": borrowID, "sourceEntryIds": []int64{returnID},
+	})
+	if status != http.StatusOK {
+		t.Fatalf("partial settle: %d %v", status, settled)
+	}
+	if status, _ := call(t, memberA, http.MethodPost, borrowSettleURL, nil); status != http.StatusConflict {
+		t.Fatalf("expected 409 manual settle with existing links, got %d", status)
+	}
+	status, alias := call(t, memberA, http.MethodPost, base+"/finance/exchanges/settle", map[string]any{
+		"targetEntryId": borrowID, "manual": true,
+	})
+	if status != http.StatusConflict {
+		t.Fatalf("expected 409 unilateral settle with existing links, got %d %v", status, alias)
+	}
+}

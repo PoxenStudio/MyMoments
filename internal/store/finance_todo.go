@@ -6,6 +6,7 @@ import (
 	"errors"
 	"time"
 
+	"mymoments/internal/finance"
 	"mymoments/internal/model"
 )
 
@@ -95,28 +96,69 @@ func (s *Store) DeleteEntryTodoLink(ctx context.Context, linkID, actorID int64, 
 	return nil
 }
 
-// SetManualSettle 手动整体结清或撤销手动结清账目。
+// SetManualSettle 手动结清或撤销手动结清账目。
 func (s *Store) SetManualSettle(ctx context.Context, entryID int64, settled bool, actorID int64, requestID string) error {
 	return s.Tx(ctx, func(tx *sql.Tx) error {
-		now := time.Now().Unix()
+		entry, err := loadExchangeEntryTx(ctx, tx, entryID)
+		if err != nil {
+			return err
+		}
+		isTarget := finance.IsExchangeTarget(entry.Domain, entry.Direction)
+		isSource := finance.IsExchangeSource(entry.Domain, entry.Direction)
 		if settled {
-			if _, err := tx.ExecContext(ctx, `UPDATE finance_entries SET manual_settled_at=?, manual_settled_by=?, updated_at=? WHERE id=?`, now, actorID, now, entryID); err != nil {
-				return err
+			if isSource {
+				return ErrValidation
 			}
-		} else {
-			if _, err := tx.ExecContext(ctx, `UPDATE finance_entries SET manual_settled_at=NULL, manual_settled_by=NULL, updated_at=? WHERE id=?`, now, entryID); err != nil {
-				return err
+			if isTarget {
+				var linkCount int
+				if err := tx.QueryRowContext(ctx, `SELECT COUNT(1) FROM finance_exchange_links WHERE target_entry_id=?`, entryID).Scan(&linkCount); err != nil {
+					return err
+				}
+				if linkCount > 0 {
+					return ErrAlreadySettled
+				}
+			} else {
+				var todoCount int
+				if err := tx.QueryRowContext(ctx, `SELECT COUNT(1) FROM finance_entry_todo_links WHERE entry_id=?`, entryID).Scan(&todoCount); err != nil {
+					return err
+				}
+				if todoCount == 0 {
+					return ErrValidation
+				}
 			}
 		}
+		now := time.Now().Unix()
+		var res sql.Result
+		if settled {
+			res, err = tx.ExecContext(ctx, `UPDATE finance_entries SET manual_settled_at=?, manual_settled_by=?, updated_at=? WHERE id=?`, now, actorID, now, entryID)
+		} else {
+			res, err = tx.ExecContext(ctx, `UPDATE finance_entries SET manual_settled_at=NULL, manual_settled_by=NULL, updated_at=? WHERE id=?`, now, entryID)
+		}
+		if err != nil {
+			return err
+		}
+		if n, _ := res.RowsAffected(); n == 0 {
+			return ErrNotFound
+		}
 		action := "finance.entry.manual_settle"
-		summary := "手动标记账目已结清"
-		if !settled {
+		summary := "手动整体结清待办账目"
+		meta := map[string]any{"entryId": entryID, "manual": true}
+		switch {
+		case isTarget && settled:
+			action = "finance.exchange.settle"
+			summary = "单边勾清往来记录"
+			meta["domain"] = entry.Domain
+		case isTarget:
+			action = "finance.exchange.clear"
+			summary = "撤销往来手动勾清"
+			meta["domain"] = entry.Domain
+		case !settled:
 			action = "finance.entry.manual_settle_clear"
 			summary = "撤销手动结清标记"
 		}
 		return writeAuditEntry(ctx, tx, &AuditEntry{
 			ActorID: &actorID, Action: action, TargetType: "finance_entry", TargetID: &entryID,
-			Summary: summary, RequestID: requestID,
+			Summary: summary, Metadata: meta, RequestID: requestID,
 		})
 	})
 }

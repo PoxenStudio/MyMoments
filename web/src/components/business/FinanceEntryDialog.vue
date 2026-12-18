@@ -23,6 +23,8 @@ const props = defineProps<{
   entry?: FinanceEntry | null;
   presetDate?: string;
   goals?: SavingsGoal[];
+  presetDomain?: 'family' | 'loan' | 'favor';
+  presetObject?: { type: 'user' | 'contact'; id: number; name: string };
 }>();
 
 const emit = defineEmits<{ 'update:modelValue': [value: boolean]; saved: [entry: FinanceEntry] }>();
@@ -63,6 +65,7 @@ const idemKey = ref('');
 const objectSelectionName = ref('');
 
 const isEdit = computed(() => Boolean(props.entry));
+const objectLocked = computed(() => !isEdit.value && Boolean(props.presetObject));
 const members = computed(() => (props.meta?.members ?? []).filter((m) => m.status === 'active'));
 const otherMembers = computed(() => members.value.filter((m) => m.id !== auth.user?.id));
 const categoryTree = computed(() => {
@@ -120,9 +123,9 @@ function resetFromEntry(): void {
     updateTemplateAmount.value = false;
     return;
   }
-  domain.value = 'family';
-  direction.value = 'expense';
-  bookType.value = 'personal';
+  domain.value = props.presetDomain ?? 'family';
+  direction.value = props.presetDomain === 'loan' ? 'borrow' : props.presetDomain === 'favor' ? 'favor_in' : 'expense';
+  bookType.value = props.presetDomain && props.presetDomain !== 'family' ? 'family' : 'personal';
   stance.value = 'receivable';
   amountText.value = '';
   categoryId.value = null;
@@ -137,9 +140,9 @@ function resetFromEntry(): void {
   refundText.value = '';
   refundDate.value = '';
   favorReason.value = '';
-  objectType.value = '';
-  objectId.value = null;
-  objectSelectionName.value = '';
+  objectType.value = props.presetObject?.type ?? '';
+  objectId.value = props.presetObject?.id ?? null;
+  objectSelectionName.value = props.presetObject?.name ?? '';
   todoMembers.value = [];
   todoTitle.value = '';
   allocs.value = {};
@@ -340,7 +343,7 @@ function applyError(err: unknown): void {
   }
 }
 
-const allCategories = (): FinanceCategory[] => categoryTree.value;
+const allCategories = computed<FinanceCategory[]>(() => categoryTree.value);
 </script>
 
 <template>
@@ -385,7 +388,7 @@ const allCategories = (): FinanceCategory[] => categoryTree.value;
         <span>{{ isFavor ? '人情事由归类' : '归类' }}</span>
         <select v-model.number="categoryId" required>
           <option :value="null" disabled>请选择归类</option>
-          <template v-for="cat in allCategories()" :key="cat.id">
+          <template v-for="cat in allCategories" :key="cat.id">
             <option v-if="!cat.children?.length" :value="cat.id">{{ cat.pinned ? '★ ' : '' }}{{ cat.name }}</option>
             <optgroup v-else :label="cat.name">
               <option :value="cat.id">{{ cat.name }}（大类）</option>
@@ -400,7 +403,7 @@ const allCategories = (): FinanceCategory[] => categoryTree.value;
         <span class="fin-form__label">往来对象</span>
         <div v-if="objectId" class="fin-form__picked">
           已选：{{ objectSelectionName }}（{{ objectType === 'user' ? '家庭成员' : '联系人' }}）
-          <button type="button" class="fin-form__clear" @click="objectType = ''; objectId = null; objectSelectionName = ''">重选</button>
+          <button v-if="!objectLocked" type="button" class="fin-form__clear" @click="objectType = ''; objectId = null; objectSelectionName = ''">重选</button>
         </div>
         <template v-else>
           <div class="fin-form__search">

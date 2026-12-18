@@ -98,6 +98,22 @@ func canSettleExchange(u *model.User, e *model.FinanceEntry) bool {
 	return e.ObjectType != nil && *e.ObjectType == "user" && e.ObjectID != nil && *e.ObjectID == u.ID
 }
 
+func canManualSettleEntry(u *model.User, e *model.FinanceEntry) bool {
+	if u == nil || e == nil {
+		return false
+	}
+	if e.BookType == "personal" {
+		return e.OwnerUserID != nil && *e.OwnerUserID == u.ID
+	}
+	if isAdminUser(u) {
+		return true
+	}
+	if e.CreatedBy == u.ID {
+		return true
+	}
+	return e.ObjectType != nil && *e.ObjectType == "user" && e.ObjectID != nil && *e.ObjectID == u.ID
+}
+
 func canReadRecord(u *model.User, r *model.FinanceRecord) bool {
 	if u == nil || r == nil {
 		return false

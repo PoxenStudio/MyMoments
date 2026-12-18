@@ -23,6 +23,12 @@ func newTestServer(t *testing.T) (*httptest.Server, *http.Client) {
 
 func newTestServerWithConfig(t *testing.T, mutate func(*config.Config)) (*httptest.Server, *http.Client) {
 	t.Helper()
+	ts, client, _ := newTestServerWithStore(t, mutate)
+	return ts, client
+}
+
+func newTestServerWithStore(t *testing.T, mutate func(*config.Config)) (*httptest.Server, *http.Client, *store.Store) {
+	t.Helper()
 	dir := t.TempDir()
 	st, err := store.Open(context.Background(), "file:"+filepath.Join(dir, "test.db")+"?_pragma=foreign_keys(1)")
 	if err != nil {
@@ -52,7 +58,7 @@ func newTestServerWithConfig(t *testing.T, mutate func(*config.Config)) (*httpte
 		ts.Close()
 		_ = st.Close()
 	})
-	return ts, client
+	return ts, client, st
 }
 
 func call(t *testing.T, client *http.Client, method, url string, body any) (int, map[string]any) {

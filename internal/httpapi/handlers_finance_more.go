@@ -190,12 +190,16 @@ func (s *Server) handleExchangeSettleAlias(w http.ResponseWriter, r *http.Reques
 			writeError(w, mapFinanceStoreError(err, "记录不存在"))
 			return
 		}
-		if !canSettleExchange(u, entry) {
+		if !canReadEntry(u, entry) {
+			writeError(w, financeErr(http.StatusNotFound, "finance_entry_not_found", "记录不存在"))
+			return
+		}
+		if !canManualSettleEntry(u, entry) {
 			writeError(w, financeErr(http.StatusForbidden, "finance_forbidden", "没有勾清该记录的权限"))
 			return
 		}
 		if err := s.store.SetManualSettle(r.Context(), in.TargetEntryID, true, u.ID, requestIDFrom(r)); err != nil {
-			writeError(w, mapFinanceStoreError(err, "记录不存在"))
+			writeError(w, manualSettleError(err))
 			return
 		}
 		updated, err := s.store.GetFinanceEntry(r.Context(), in.TargetEntryID)
@@ -260,7 +264,7 @@ func (s *Server) handleExchangeObjects(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleFinancePartySummary(w http.ResponseWriter, r *http.Request) {
-	currentUser(r)
+	u, _ := currentUser(r)
 	objType := r.PathValue("type")
 	id, err := parseID(r, "id")
 	if err != nil {
@@ -272,7 +276,8 @@ func (s *Server) handleFinancePartySummary(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	if objType == "contact" {
-		if _, err := s.store.GetContact(r.Context(), id); err != nil {
+		c, err := s.store.GetContact(r.Context(), id)
+		if err != nil || !canReadContact(u, c) {
 			writeError(w, notFound("联系人不存在"))
 			return
 		}
@@ -391,9 +396,15 @@ func (s *Server) handleFinanceEntriesExportCSV(w http.ResponseWriter, r *http.Re
 		ExcludeTransfer: q.Get("excludeTransfer") == "1",
 		Limit:           50000,
 	}
-	items, err := s.store.ListFinanceEntriesAll(r.Context(), f, 50000)
+	const exportLimit = 50000
+	items, err := s.store.ListFinanceEntriesAll(r.Context(), f, exportLimit+1)
 	if err != nil {
 		writeError(w, serverError(err))
+		return
+	}
+	if len(items) > exportLimit {
+		writeError(w, financeErr(http.StatusUnprocessableEntity, "finance_export_too_large",
+			fmt.Sprintf("导出数据超过 %d 条，请缩小时间或筛选范围后再导出", exportLimit)))
 		return
 	}
 	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
@@ -401,14 +412,14 @@ func (s *Server) handleFinanceEntriesExportCSV(w http.ResponseWriter, r *http.Re
 	_, _ = w.Write([]byte{0xEF, 0xBB, 0xBF})
 	cw := csv.NewWriter(w)
 	cw.UseCRLF = true
-	_ = cw.Write([]string{"日期", "时间", "账本", "资金方向", "归类", "金额", "退款金额", "支付方式", "受益成员", "记账人", "商家/对方", "备注", "标签", "占用节日", "来源"})
+	_ = cw.Write([]string{"日期", "记账类别", "资金方向", "大类", "子类", "金额", "账本", "支付方式", "受益成员", "商家/对方", "备注", "标签", "占用节日", "来源", "记账人"})
 	for _, e := range items {
-		category := e.CategoryName
+		major, minor := e.CategoryName, ""
 		if e.ParentCategoryName != "" {
-			category = e.ParentCategoryName + "/" + e.CategoryName
+			major, minor = e.ParentCategoryName, e.CategoryName
 		}
-		if category == "" && e.ObjectName != "" {
-			category = e.ObjectName
+		if major == "" && e.ObjectName != "" {
+			major = e.ObjectName
 		}
 		payment := ""
 		if e.PaymentMethod != nil {
@@ -427,16 +438,12 @@ func (s *Server) handleFinanceEntriesExportCSV(w http.ResponseWriter, r *http.Re
 		if e.Source == "recurring" {
 			source = "周期自动"
 		}
-		cost := fmt.Sprintf("%s", finance.FormatYuan(e.AmountCents))
-		refund := ""
-		if e.RefundCents > 0 {
-			refund = finance.FormatYuan(e.RefundCents)
-		}
-		_ = cw.Write([]string{
-			e.EntryDate, strPtr(e.EntryTime), finance.BookLabels[e.BookType], finance.DirectionLabels[e.Direction],
-			category, cost, refund, payment, e.BeneficiaryName, e.CreatedByName, strPtr(e.Merchant), strPtr(e.Note),
-			strings.Join(e.Tags, " "), festival, source,
-		})
+		_ = cw.Write(sanitizeCSVRow([]string{
+			e.EntryDate, finance.DomainLabels[e.Domain], finance.DirectionLabels[e.Direction],
+			major, minor, finance.FormatYuan(e.AmountCents), finance.BookLabels[e.BookType], payment,
+			e.BeneficiaryName, strPtr(e.Merchant), strPtr(e.Note),
+			strings.Join(e.Tags, " "), festival, source, e.CreatedByName,
+		}))
 	}
 	cw.Flush()
 	_ = s.store.WriteAudit(r.Context(), &u.ID, "finance.export.csv", "finance_entry", nil,

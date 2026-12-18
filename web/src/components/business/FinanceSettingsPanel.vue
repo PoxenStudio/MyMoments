@@ -1,0 +1,251 @@
+<script setup lang="ts">
+import { onMounted, reactive, ref } from 'vue';
+import AppButton from '@/components/base/AppButton.vue';
+import AppCheckbox from '@/components/base/AppCheckbox.vue';
+import AppInput from '@/components/base/AppInput.vue';
+import { api } from '@/api/client';
+import { financeApi, type AuditLogItem } from '@/api/finance';
+import { useAuthStore } from '@/stores/auth';
+import { useToastStore } from '@/stores/toast';
+import type { User } from '@/types';
+
+const auth = useAuthStore();
+const toast = useToastStore();
+
+const notif = reactive({ budget: true, festival: true, recurring: true, savings: true });
+const notifSaving = ref(false);
+const members = ref<User[]>([]);
+const membersLoading = ref(false);
+const savingMemberId = ref(0);
+const auditItems = ref<AuditLogItem[]>([]);
+const auditTotal = ref(0);
+const auditLoading = ref(false);
+const recordCats = ref<{ key: string; name: string; isDisabled: boolean; sortOrder: number }[]>([]);
+const catSavingKey = ref('');
+
+function parsePrefs(raw: string | null): void {
+  try {
+    const parsed = JSON.parse(raw || '{}') as { finance?: Record<string, boolean> };
+    const finance = parsed.finance ?? {};
+    notif.budget = finance.budget ?? true;
+    notif.festival = finance.festival ?? true;
+    notif.recurring = finance.recurring ?? true;
+    notif.savings = finance.savings ?? true;
+  } catch {
+    notif.budget = notif.festival = notif.recurring = notif.savings = true;
+  }
+}
+
+async function loadPrefs(): Promise<void> {
+  try {
+    const prefs = await auth.loadPreferences();
+    parsePrefs(prefs.notificationPrefs);
+  } catch {
+    // 偏好读取失败时保留默认值
+  }
+}
+
+async function savePrefs(): Promise<void> {
+  notifSaving.value = true;
+  try {
+    const current = await auth.loadPreferences();
+    let merged: Record<string, unknown> = {};
+    try {
+      merged = JSON.parse(current.notificationPrefs || '{}') as Record<string, unknown>;
+    } catch {
+      merged = {};
+    }
+    merged.finance = { budget: notif.budget, festival: notif.festival, recurring: notif.recurring, savings: notif.savings };
+    await auth.savePreferences({ notificationPrefs: JSON.stringify(merged) });
+    toast.success('记账通知偏好已保存');
+  } catch (err) {
+    toast.error(err instanceof Error ? err.message : '保存失败');
+  } finally {
+    notifSaving.value = false;
+  }
+}
+
+async function loadMembers(): Promise<void> {
+  membersLoading.value = true;
+  try {
+    const res = await api.get<{ items: User[] }>('/family/members');
+    members.value = res.items;
+  } catch {
+    members.value = [];
+  } finally {
+    membersLoading.value = false;
+  }
+}
+
+async function toggleMemberPermission(member: User): Promise<void> {
+  savingMemberId.value = member.id;
+  const next = !member.financeViewHousehold;
+  try {
+    await financeApi.setMemberFinancePermission(member.id, next);
+    member.financeViewHousehold = next;
+    toast.success(next ? `已允许 ${member.displayName} 查看家庭账目` : `已收回 ${member.displayName} 的家庭账目权限`);
+  } catch (err) {
+    toast.error(err instanceof Error ? err.message : '权限更新失败');
+  } finally {
+    savingMemberId.value = 0;
+  }
+}
+
+async function loadAudit(): Promise<void> {
+  auditLoading.value = true;
+  try {
+    const res = await financeApi.auditLogs({ limit: 20 });
+    auditItems.value = res.items;
+    auditTotal.value = res.total;
+  } catch {
+    auditItems.value = [];
+    auditTotal.value = 0;
+  } finally {
+    auditLoading.value = false;
+  }
+}
+
+async function loadRecordCategories(): Promise<void> {
+  try {
+    const res = await financeApi.recordCategories();
+    recordCats.value = res.items;
+  } catch {
+    recordCats.value = [];
+  }
+}
+
+async function renameCategory(key: string, name: string): Promise<void> {
+  const next = name.trim();
+  if (!next) {
+    toast.error('类别名称不能为空');
+    await loadRecordCategories();
+    return;
+  }
+  catSavingKey.value = key;
+  try {
+    const res = await financeApi.updateRecordCategory(key, { name: next });
+    recordCats.value = res.items;
+    toast.success('档案类别已更新');
+  } catch (err) {
+    toast.error(err instanceof Error ? err.message : '更新失败');
+  } finally {
+    catSavingKey.value = '';
+  }
+}
+
+async function toggleCategory(key: string, isDisabled: boolean): Promise<void> {
+  catSavingKey.value = key;
+  try {
+    const res = await financeApi.updateRecordCategory(key, { isDisabled });
+    recordCats.value = res.items;
+  } catch (err) {
+    toast.error(err instanceof Error ? err.message : '更新失败');
+  } finally {
+    catSavingKey.value = '';
+  }
+}
+
+function auditTime(ts: number): string {
+  return new Date(ts * 1000).toLocaleString('zh-CN', { hour12: false });
+}
+
+onMounted(() => {
+  void loadPrefs();
+  if (auth.isAdmin) {
+    void Promise.all([loadMembers(), loadAudit(), loadRecordCategories()]);
+  }
+});
+</script>
+
+<template>
+  <div class="fin-settings">
+    <section class="fin-settings__block">
+      <h3 class="fin-settings__title">记账通知</h3>
+      <p class="fin-settings__hint">预算阈值、节日预算、周期入账提醒与存钱期次通知可逐类关闭。</p>
+      <div class="fin-settings__grid">
+        <AppCheckbox v-model="notif.budget" label="预算提醒" description="达到阈值或超支时提醒" />
+        <AppCheckbox v-model="notif.festival" label="节日预算提醒" description="节日预算达到 80% 时提醒" />
+        <AppCheckbox v-model="notif.recurring" label="周期入账提醒" description="周期收支到期或未自动入账时提醒" />
+        <AppCheckbox v-model="notif.savings" label="存钱期次提醒" description="期次达成、未达成与结束提醒" />
+      </div>
+      <div class="fin-settings__actions">
+        <AppButton size="sm" :loading="notifSaving" type="button" @click="savePrefs">保存通知偏好</AppButton>
+      </div>
+    </section>
+
+    <template v-if="auth.isAdmin">
+      <section class="fin-settings__block">
+        <h3 class="fin-settings__title">成员财务授权</h3>
+        <p class="fin-settings__hint">授予后该成员可查看家庭账本全部账目与预算，不含他人个人账目明细。</p>
+        <p v-if="membersLoading" class="fin-settings__hint">正在加载成员…</p>
+        <ul v-else class="fin-settings__list">
+          <li v-for="m in members" :key="m.id" class="fin-settings__row">
+            <span>{{ m.displayName }}<span v-if="m.id === auth.user?.id" class="fin-settings__muted">（这是你）</span></span>
+            <span class="fin-settings__row-actions">
+              <span class="fin-settings__muted">{{ m.role === 'admin' ? '管理员默认可见' : m.financeViewHousehold ? '已授权' : '未授权' }}</span>
+              <AppButton
+                v-if="m.role !== 'admin'"
+                size="sm"
+                variant="outline"
+                :loading="savingMemberId === m.id"
+                type="button"
+                @click="toggleMemberPermission(m)"
+              >
+                {{ m.financeViewHousehold ? '收回' : '授权' }}
+              </AppButton>
+            </span>
+          </li>
+        </ul>
+      </section>
+
+      <section class="fin-settings__block">
+        <h3 class="fin-settings__title">账务档案类别</h3>
+        <p class="fin-settings__hint">可修改名称或停用不再使用的类别，停用后不影响历史档案。</p>
+        <ul class="fin-settings__list">
+          <li v-for="c in recordCats" :key="c.key" class="fin-settings__row">
+            <AppInput v-model="c.name" :disabled="catSavingKey === c.key" aria-label="类别名称" @blur="renameCategory(c.key, c.name)" />
+            <span class="fin-settings__row-actions">
+              <AppButton size="sm" variant="ghost" :loading="catSavingKey === c.key" type="button" @click="toggleCategory(c.key, !c.isDisabled)">
+                {{ c.isDisabled ? '启用' : '停用' }}
+              </AppButton>
+            </span>
+          </li>
+        </ul>
+      </section>
+
+      <section class="fin-settings__block">
+        <div class="fin-settings__head">
+          <h3 class="fin-settings__title">财务审计日志</h3>
+          <AppButton size="sm" variant="ghost" :loading="auditLoading" type="button" @click="loadAudit">
+            刷新
+          </AppButton>
+        </div>
+        <p class="fin-settings__hint">最近 20 条，共 {{ auditTotal }} 条。</p>
+        <ul v-if="auditItems.length" class="fin-settings__list">
+          <li v-for="item in auditItems" :key="item.id" class="fin-settings__row fin-settings__row--audit">
+            <span>{{ item.summary || item.action }}</span>
+            <span class="fin-settings__muted">{{ item.actorName || '系统' }} · {{ auditTime(item.createdAt) }}</span>
+          </li>
+        </ul>
+        <p v-else class="fin-settings__hint">暂无审计记录。</p>
+      </section>
+    </template>
+  </div>
+</template>
+
+<style scoped>
+.fin-settings { display: flex; flex-direction: column; gap: var(--at-space-4); }
+.fin-settings__block { display: flex; flex-direction: column; gap: var(--at-space-2); padding: var(--at-space-3); border: 1px solid var(--at-color-hairline); border-radius: var(--at-radius-md); background: var(--at-bg-canvas-soft); }
+.fin-settings__head { display: flex; justify-content: space-between; align-items: center; gap: var(--at-space-2); }
+.fin-settings__title { margin: 0; font-size: var(--at-text-body-sm); font-weight: 500; }
+.fin-settings__hint { margin: 0; font-size: var(--at-text-caption); color: var(--at-color-muted); }
+.fin-settings__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--at-space-2); }
+.fin-settings__actions { display: flex; justify-content: flex-end; }
+.fin-settings__list { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.fin-settings__row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--at-space-2); font-size: var(--at-text-body-sm); }
+.fin-settings__row--audit { align-items: flex-start; flex-direction: column; padding-bottom: 6px; border-bottom: 1px solid var(--at-color-hairline); }
+.fin-settings__row:last-child { border-bottom: 0; }
+.fin-settings__row :deep(input) { max-width: 160px; }
+.fin-settings__row-actions { display: inline-flex; align-items: center; gap: var(--at-space-2); }
+.fin-settings__muted { font-size: var(--at-text-caption); color: var(--at-color-muted); }
+</style>

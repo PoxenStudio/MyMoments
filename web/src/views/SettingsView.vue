@@ -15,6 +15,7 @@ import AppPanel from '@/components/base/AppPanel.vue';
 import AppSelect from '@/components/base/AppSelect.vue';
 import AppStatusTag from '@/components/base/AppStatusTag.vue';
 import ApiTokensPanel from '@/components/business/ApiTokensPanel.vue';
+import FinanceSettingsPanel from '@/components/business/FinanceSettingsPanel.vue';
 import AvatarCropDialog from '@/components/business/AvatarCropDialog.vue';
 import StyleSettingsPanel from '@/components/business/StyleSettingsPanel.vue';
 import WeatherSettingsDialog from '@/components/business/WeatherSettingsDialog.vue';
@@ -247,6 +248,10 @@ onMounted(() => {
             <AppButton type="submit" :loading="householdSaving">保存设置</AppButton>
           </div>
         </form>
+      </AppPanel>
+
+      <AppPanel title="记账" subtitle="记账通知偏好、成员财务授权与审计。" :class="'settings__card--full'">
+        <FinanceSettingsPanel />
       </AppPanel>
 
       <AppPanel title="天气" subtitle="天气卡片的位置与信息源。">

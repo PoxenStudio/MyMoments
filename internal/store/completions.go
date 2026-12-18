@@ -38,6 +38,10 @@ func (s *Store) CompleteTask(ctx context.Context, task *model.Task, c *model.Tas
 		if _, err := tx.ExecContext(ctx, `UPDATE tasks SET status='completed', completed_at=?, updated_at=? WHERE id=?`, now, now, task.ID); err != nil {
 			return err
 		}
+		if _, err := tx.ExecContext(ctx, `UPDATE finance_entry_todo_links SET settled_by=COALESCE(?, ?), settled_at=?
+			WHERE task_id=? AND settled_at IS NULL`, nid(c.DoneByUserID), nid(c.ActualUserID), now, task.ID); err != nil {
+			return err
+		}
 		_, _ = tx.ExecContext(ctx, `DELETE FROM reminders WHERE source_type='task' AND source_id=? AND status='pending' AND (? IS NULL OR occurrence_date = ?)`,
 			task.ID, ps2(task.OccurrenceDate), ps2(task.OccurrenceDate))
 		if next == nil {
@@ -75,6 +79,9 @@ func (s *Store) UndoCompletion(ctx context.Context, task *model.Task, completion
 			return err
 		}
 		if _, err := tx.ExecContext(ctx, `UPDATE tasks SET status='todo', completed_at=NULL, updated_at=? WHERE id=?`, now, task.ID); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE finance_entry_todo_links SET settled_by=NULL, settled_at=NULL WHERE task_id=?`, task.ID); err != nil {
 			return err
 		}
 		if !nextID.Valid {

@@ -2,18 +2,19 @@ package model
 
 // User 是可登录的家庭成员。
 type User struct {
-	ID                 int64   `json:"id"`
-	Username           string  `json:"username"`
-	DisplayName        string  `json:"displayName"`
-	PasswordHash       string  `json:"-"`
-	AvatarKey          *string `json:"avatarKey"`
-	Role               string  `json:"role"`
-	Status             string  `json:"status"`
-	MustChangePassword bool    `json:"mustChangePassword"`
-	Relation           *string `json:"relation"`
-	SortOrder          int     `json:"sortOrder"`
-	CreatedAt          int64   `json:"createdAt"`
-	UpdatedAt          int64   `json:"updatedAt"`
+	ID                   int64   `json:"id"`
+	Username             string  `json:"username"`
+	DisplayName          string  `json:"displayName"`
+	PasswordHash         string  `json:"-"`
+	AvatarKey            *string `json:"avatarKey"`
+	Role                 string  `json:"role"`
+	Status               string  `json:"status"`
+	MustChangePassword   bool    `json:"mustChangePassword"`
+	Relation             *string `json:"relation"`
+	SortOrder            int     `json:"sortOrder"`
+	FinanceViewHousehold bool    `json:"financeViewHousehold"`
+	CreatedAt            int64   `json:"createdAt"`
+	UpdatedAt            int64   `json:"updatedAt"`
 }
 
 // Public 去掉敏感字段，用于返回给前端。

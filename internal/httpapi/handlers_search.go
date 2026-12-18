@@ -98,6 +98,10 @@ func (s *Server) handleSearch(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	if canSearchModule(r, "finance") {
+		s.searchFinance(r, u, q, &items)
+	}
+
 	if canSearchModule(r, "notes") {
 		notes, err := s.store.ListNotes(r.Context(), store.NoteFilter{ViewerID: u.ID, Query: q, Limit: 5})
 		if err != nil {

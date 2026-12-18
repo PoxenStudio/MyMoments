@@ -28,6 +28,7 @@ tags:
   - name: search
   - name: tokens
   - name: media
+  - name: finance
 paths:
   /bootstrap:
     get:
@@ -970,6 +971,233 @@ paths:
       parameters: [{ $ref: '#/components/parameters/ID' }]
       responses:
         '200': { description: 图片 }
+  /finance/meta:
+    get:
+      tags: [finance]
+      summary: 记账元数据（归类、标签、成员、节日、支付方式、权限）
+      responses:
+        '200': { description: FinanceMeta }
+  /finance/entries:
+    get:
+      tags: [finance]
+      summary: 账目列表（游标分页）
+      parameters:
+        - { in: query, name: book, schema: { type: string, enum: [all, family, mine, household_all] } }
+        - { in: query, name: domain, schema: { type: string, enum: [family, loan, favor, all] } }
+        - { in: query, name: direction, schema: { type: string } }
+        - { in: query, name: from, schema: { type: string } }
+        - { in: query, name: to, schema: { type: string } }
+        - { in: query, name: keyword, schema: { type: string } }
+        - { in: query, name: cursor, schema: { type: string } }
+        - { in: query, name: limit, schema: { type: integer, maximum: 100 } }
+      responses:
+        '200': { description: '{ items: FinanceEntry[], nextCursor }' }
+    post:
+      tags: [finance]
+      summary: 创建账目（支持 Idempotency-Key）
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FinanceEntryInput' }
+      responses:
+        '201': { description: '{ entry, todoFailures }' }
+        '422': { description: finance_validation_failed }
+  /finance/entries/{id}:
+    get:
+      tags: [finance]
+      summary: 账目详情（含存钱关联、附件、待办链接）
+      parameters: [{ $ref: '#/components/parameters/ID' }]
+      responses:
+        '200': { description: '{ entry, savingsDeposits, viewingOtherPersonal }' }
+    patch:
+      tags: [finance]
+      summary: 编辑账目
+      parameters: [{ $ref: '#/components/parameters/ID' }]
+      responses:
+        '200': { description: '{ entry, warnings }' }
+    delete:
+      tags: [finance]
+      summary: 删除账目（级联取消未完成待办；管理员删他人个人账目需原因）
+      parameters: [{ $ref: '#/components/parameters/ID' }]
+      responses:
+        '200': { description: EntryDeleteResult }
+  /finance/entries/export.csv:
+    get:
+      tags: [finance]
+      summary: 导出账目 CSV
+      responses:
+        '200': { description: CSV 文件 }
+  /finance/entries/{id}/attachments:
+    get:
+      tags: [finance]
+      summary: 账目附件列表
+      parameters: [{ $ref: '#/components/parameters/ID' }]
+      responses:
+        '200': { description: '{ items }' }
+    post:
+      tags: [finance]
+      summary: 上传账目图片（≤10 MiB，≤9 张，HEIC 转 JPEG）
+      parameters: [{ $ref: '#/components/parameters/ID' }]
+      responses:
+        '201': { description: '{ attachment }' }
+  /finance/attachments/{id}:
+    get:
+      tags: [finance]
+      summary: 读取账目附件（?thumbnail=1 / ?download=1）
+      parameters: [{ $ref: '#/components/parameters/ID' }]
+      responses:
+        '200': { description: 图片 }
+    delete:
+      tags: [finance]
+      summary: 删除账目附件
+      parameters: [{ $ref: '#/components/parameters/ID' }]
+      responses:
+        '204': { description: 已删除 }
+  /finance/categories:
+    get:
+      tags: [finance]
+      summary: 归类列表（树形，含默认常用）
+      responses:
+        '200': { description: '{ items }' }
+    post:
+      tags: [finance]
+      summary: 新建归类
+      responses:
+        '201': { description: '{ category }' }
+  /finance/recurring-templates:
+    get:
+      tags: [finance]
+      summary: 周期模板列表
+      responses:
+        '200': { description: '{ items }' }
+    post:
+      tags: [finance]
+      summary: 新建周期模板（立即生成到期期次）
+      responses:
+        '201': { description: '{ template, generatedCount }' }
+  /finance/budget:
+    get:
+      tags: [finance]
+      summary: 年度预算（12 个月与节日快照）
+      parameters: [{ in: query, name: year, schema: { type: integer } }]
+      responses:
+        '200': { description: '{ year, months, canManage }' }
+  /finance/budget/settings:
+    get:
+      tags: [finance]
+      summary: 预算设置
+      responses:
+        '200': { description: BudgetSettings }
+    put:
+      tags: [finance]
+      summary: 保存预算设置（影响当前及未来月份）
+      responses:
+        '200': { description: BudgetSettings }
+  /finance/savings-goals:
+    get:
+      tags: [finance]
+      summary: 存钱目标列表
+      responses:
+        '200': { description: '{ items }' }
+    post:
+      tags: [finance]
+      summary: 创建存钱目标
+      responses:
+        '201': { description: '{ goal }' }
+  /finance/savings-goals/{id}:
+    get:
+      tags: [finance]
+      summary: 存钱目标详情（非归属人/非管理员不返回存入明细）
+      parameters: [{ $ref: '#/components/parameters/ID' }]
+      responses:
+        '200': { description: '{ goal, viewingOthers }' }
+    patch:
+      tags: [finance]
+      summary: 编辑目标（金额变更仅影响未来期次）
+      parameters: [{ $ref: '#/components/parameters/ID' }]
+      responses:
+        '200': { description: '{ goal }' }
+    delete:
+      tags: [finance]
+      summary: 删除目标（软归档，保留历史存入）
+      parameters: [{ $ref: '#/components/parameters/ID' }]
+      responses:
+        '204': { description: 已归档 }
+  /finance/exchanges:
+    get:
+      tags: [finance]
+      summary: 往来台账汇总（借还/人情，按对象分组）
+      responses:
+        '200': { description: '{ items, total, loanYearStats, year }' }
+  /finance/exchanges/settle:
+    post:
+      tags: [finance]
+      summary: 勾清（部分/全额/单边）
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                targetEntryId: { type: integer }
+                sourceEntryIds: { type: array, items: { type: integer } }
+                manual: { type: boolean }
+      responses:
+        '200': { description: '{ target, warnings }' }
+  /finance/records:
+    get:
+      tags: [finance]
+      summary: 账务档案列表（内容掩码）
+      responses:
+        '200': { description: '{ items, canWrite, canDelete }' }
+    post:
+      tags: [finance]
+      summary: 新增档案
+      responses:
+        '201': { description: '{ record }' }
+  /finance/records/{id}:
+    get:
+      tags: [finance]
+      summary: 档案详情（?reveal=1 返回明文）
+      parameters: [{ $ref: '#/components/parameters/ID' }]
+      responses:
+        '200': { description: '{ record, revealed }' }
+    patch:
+      tags: [finance]
+      summary: 编辑档案
+      parameters: [{ $ref: '#/components/parameters/ID' }]
+      responses:
+        '200': { description: '{ record }' }
+    delete:
+      tags: [finance]
+      summary: 删除档案
+      parameters: [{ $ref: '#/components/parameters/ID' }]
+      responses:
+        '204': { description: 已删除 }
+  /finance/calendar:
+    get:
+      tags: [finance]
+      summary: 记账日历（月度汇总、预算进度、存钱期次）
+      responses:
+        '200': { description: CalendarResponse }
+  /finance/calendar/day:
+    get:
+      tags: [finance]
+      summary: 日历单日明细
+      responses:
+        '200': { description: CalendarDayResponse }
+  /finance/stats:
+    get:
+      tags: [finance]
+      summary: 统计（拆分/趋势/对比/Top10/成员贡献/标签）
+      responses:
+        '200': { description: StatsResponse }
+  /audit-logs:
+    get:
+      tags: [finance]
+      summary: 审计日志（仅管理员）
+      responses:
+        '200': { description: '{ items, total }' }
 components:
   securitySchemes:
     cookieAuth:
@@ -1240,11 +1468,59 @@ components:
     SearchResult:
       type: object
       properties:
-        type: { type: string, enum: [task, event, contact, message, note] }
+        type: { type: string, enum: [task, event, contact, message, note, finance_entry, finance_record, finance_template, finance_member, finance_contact, finance_tag] }
         id: { type: integer }
         title: { type: string }
         summary: { type: string, nullable: true }
         date: { type: string, nullable: true }
+    FinanceEntryInput:
+      type: object
+      required: [amountCents]
+      properties:
+        bookType: { type: string, enum: [personal, family] }
+        domain: { type: string, enum: [family, loan, favor] }
+        direction: { type: string, enum: [expense, income, transfer, borrow, return, favor_in, favor_return] }
+        stance: { type: string, nullable: true, enum: [receivable, payable, null] }
+        categoryId: { type: integer, nullable: true }
+        amountCents: { type: integer, minimum: 1, maximum: 999999999 }
+        refundCents: { type: integer, minimum: 0 }
+        refundDate: { type: string, nullable: true }
+        entryDate: { type: string }
+        entryTime: { type: string, nullable: true }
+        paymentMethod: { type: string, nullable: true }
+        beneficiaryUserId: { type: integer, nullable: true }
+        merchant: { type: string, nullable: true }
+        note: { type: string, nullable: true }
+        festivalKey: { type: string, nullable: true }
+        objectType: { type: string, nullable: true, enum: [user, contact, null] }
+        objectId: { type: integer, nullable: true }
+        favorReason: { type: string, nullable: true }
+        tags: { type: array, items: { type: string }, maxItems: 5 }
+        todoMembers: { type: array, items: { type: integer }, maxItems: 3 }
+        todoTitle: { type: string, nullable: true }
+        savingsAllocations:
+          type: array
+          items:
+            type: object
+            properties:
+              goalId: { type: integer }
+              periodId: { type: integer, nullable: true }
+              amountCents: { type: integer }
+    FinanceEntry:
+      type: object
+      properties:
+        id: { type: integer }
+        bookType: { type: string }
+        domain: { type: string }
+        direction: { type: string }
+        amountCents: { type: integer }
+        refundCents: { type: integer }
+        entryDate: { type: string }
+        categoryName: { type: string }
+        tags: { type: array, items: { type: string } }
+        exchangeState: { type: string }
+        settleState: { type: string }
+        attachmentCount: { type: integer }
     Token:
       type: object
       properties:

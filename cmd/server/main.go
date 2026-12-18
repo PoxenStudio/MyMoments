@@ -14,6 +14,7 @@ import (
 
 	"mymoments/internal/config"
 	"mymoments/internal/httpapi"
+	"mymoments/internal/jobs"
 	"mymoments/internal/logging"
 	"mymoments/internal/store"
 )
@@ -58,6 +59,19 @@ func run(cfg config.Config) error {
 		return err
 	}
 	slog.Info("startup", "step", "http-ready")
+	scheduler := jobs.New(time.Minute)
+	scheduler.Register(jobs.Job{Name: "finance_recurring", Timeout: 2 * time.Minute, Run: func(c context.Context) error {
+		_, err := st.EnsureDueRecurring(c, store.FinanceToday())
+		return err
+	}})
+	scheduler.Register(jobs.Job{Name: "finance_savings", Timeout: time.Minute, Run: func(c context.Context) error {
+		return st.EnsureDueSavings(c, store.FinanceToday())
+	}})
+	scheduler.Register(jobs.Job{Name: "finance_budget_notifications", Timeout: time.Minute, Run: func(c context.Context) error {
+		return st.EnsureBudgetNotifications(c, store.FinanceToday())
+	}})
+	scheduler.Start(ctx)
+	defer scheduler.Stop()
 	srv := &http.Server{
 		Addr:              cfg.Addr,
 		Handler:           api.Handler(),

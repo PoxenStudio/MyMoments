@@ -90,13 +90,14 @@ func (s *Store) CountActiveAdmins(ctx context.Context, excludeID int64) (int, er
 }
 
 const userColumns = `id, username, display_name, password_hash, avatar_key, role, status, must_change_password,
-	relation, sort_order, created_at, updated_at`
+	relation, sort_order, finance_view_household, created_at, updated_at`
 
 func scanUser(scanner interface{ Scan(...any) error }) (*model.User, error) {
 	var u model.User
 	var avatar, relation sql.NullString
+	var financeView int
 	if err := scanner.Scan(&u.ID, &u.Username, &u.DisplayName, &u.PasswordHash, &avatar, &u.Role, &u.Status,
-		&u.MustChangePassword, &relation, &u.SortOrder, &u.CreatedAt, &u.UpdatedAt); err != nil {
+		&u.MustChangePassword, &relation, &u.SortOrder, &financeView, &u.CreatedAt, &u.UpdatedAt); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, ErrNotFound
 		}
@@ -108,6 +109,7 @@ func scanUser(scanner interface{ Scan(...any) error }) (*model.User, error) {
 	if relation.Valid {
 		u.Relation = &relation.String
 	}
+	u.FinanceViewHousehold = financeView != 0
 	return &u, nil
 }
 
@@ -168,8 +170,8 @@ func CreateUserTx(ctx context.Context, tx *sql.Tx, u *model.User) (int64, error)
 // UpdateUser 更新可编辑字段。
 func (s *Store) UpdateUser(ctx context.Context, u *model.User) error {
 	_, err := s.DB.ExecContext(ctx, `UPDATE users SET display_name=?, avatar_key=?, role=?, status=?,
-		must_change_password=?, relation=?, sort_order=?, updated_at=? WHERE id=?`,
-		u.DisplayName, ns(u.AvatarKey), u.Role, u.Status, u.MustChangePassword, ns(u.Relation), u.SortOrder, time.Now().Unix(), u.ID)
+		must_change_password=?, relation=?, sort_order=?, finance_view_household=?, updated_at=? WHERE id=?`,
+		u.DisplayName, ns(u.AvatarKey), u.Role, u.Status, u.MustChangePassword, ns(u.Relation), u.SortOrder, boolInt(u.FinanceViewHousehold), time.Now().Unix(), u.ID)
 	return err
 }
 

@@ -165,6 +165,8 @@ func (s *Server) routes(mux *http.ServeMux) {
 
 	mux.Handle("GET "+api+"/timeline", s.requireAuth(http.HandlerFunc(s.handleTimeline)))
 
+	s.registerFinanceRoutes(mux, api)
+
 	mux.Handle("GET "+api+"/dashboard", s.requireAuth(http.HandlerFunc(s.handleDashboard)))
 	mux.Handle("GET "+api+"/dashboard/layout", s.requireAuth(http.HandlerFunc(s.handleDashboardLayout)))
 	mux.Handle("GET "+api+"/dashboard/cards/{id}", s.requireAuth(http.HandlerFunc(s.handleDashboardCard)))

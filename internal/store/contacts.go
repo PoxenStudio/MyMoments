@@ -61,7 +61,7 @@ type ContactFilter struct {
 
 // ListContacts 返回可见联系人。
 func (s *Store) ListContacts(ctx context.Context, f ContactFilter) ([]model.Contact, error) {
-	where := []string{"(c.owner_scope = 'household' OR c.created_by = ?)"}
+	where := []string{"c.deleted_at IS NULL", "(c.owner_scope = 'household' OR c.created_by = ?)"}
 	args := []any{f.ViewerID}
 	if q := strings.TrimSpace(f.Query); q != "" {
 		where = append(where, "(c.name LIKE ? OR c.organization LIKE ? OR c.note LIKE ? OR c.wechat LIKE ? OR c.office_phone LIKE ? OR EXISTS (SELECT 1 FROM contact_items ci WHERE ci.contact_id = c.id AND ci.value LIKE ?))")
@@ -105,7 +105,7 @@ func (s *Store) ListContacts(ctx context.Context, f ContactFilter) ([]model.Cont
 
 // GetContact 读取单个联系人。
 func (s *Store) GetContact(ctx context.Context, id int64) (*model.Contact, error) {
-	row := s.DB.QueryRowContext(ctx, `SELECT `+contactColumns+` FROM contacts c WHERE c.id = ?`, id)
+	row := s.DB.QueryRowContext(ctx, `SELECT `+contactColumns+` FROM contacts c WHERE c.id = ? AND c.deleted_at IS NULL`, id)
 	c, err := scanContact(row)
 	if err != nil {
 		return nil, err
@@ -343,7 +343,8 @@ func (s *Store) DeleteContact(ctx context.Context, id int64) error {
 				return err
 			}
 		}
-		res, err := tx.ExecContext(ctx, `DELETE FROM contacts WHERE id = ?`, id)
+		res, err := tx.ExecContext(ctx, `UPDATE contacts SET deleted_at=?, updated_at=? WHERE id = ? AND deleted_at IS NULL`,
+			time.Now().Unix(), time.Now().Unix(), id)
 		if err != nil {
 			return err
 		}

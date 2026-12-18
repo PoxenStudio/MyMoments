@@ -23,6 +23,7 @@ var tokenScopeCatalog = map[string][]string{
 	"timeline":  {"read"},
 	"reminders": {"read"},
 	"weather":   {"read"},
+	"finance":   {"read", "write", "delete"},
 }
 
 type tokenView struct {

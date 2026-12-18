@@ -70,7 +70,7 @@ var tokenReadOnlyModules = map[string]bool{
 }
 
 // searchTokenModules 是跨模块搜索涉及的内容模块。
-var searchTokenModules = []string{"tasks", "calendar", "contacts", "messages", "notes"}
+var searchTokenModules = []string{"tasks", "calendar", "contacts", "messages", "notes", "finance"}
 
 // tokenAccessRule 把请求映射到 Token scope 的模块与操作。
 func tokenAccessRule(r *http.Request) (string, string, bool) {
@@ -103,6 +103,8 @@ func tokenAccessRule(r *http.Request) (string, string, bool) {
 		module = "weather"
 	case "search":
 		module = "search"
+	case "finance", "audit-logs":
+		module = "finance"
 	default:
 		return "", "", false
 	}

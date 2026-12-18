@@ -36,6 +36,7 @@ var dashboardCardDefs = []dashboardCardDef{
 	{"members", "家庭成员", false, "standard", "default"},
 	{"contacts", "通讯录", false, "standard", "default"},
 	{"photos", "照片", false, "wide", "default"},
+	{"finance", "记账", false, "standard", "default"},
 }
 
 var dashboardSizes = map[string]bool{"standard": true, "wide": true, "tall": true}
@@ -723,6 +724,8 @@ func (s *Server) cardData(r *http.Request, u *model.User, id, today string) (any
 			return nil, err
 		}
 		return map[string]any{"items": items}, nil
+	case "finance":
+		return s.financeCardData(r, u, today)
 	default:
 		return map[string]any{}, nil
 	}

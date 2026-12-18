@@ -8,7 +8,7 @@ import (
 	_ "image/gif"
 	"image/jpeg"
 	_ "image/png"
-	"io"
+	"log/slog"
 	"mime"
 	"net/http"
 	"os"
@@ -16,31 +16,31 @@ import (
 	"strings"
 
 	"mymoments/internal/auth"
+	"mymoments/internal/media"
 	"mymoments/internal/model"
 	"mymoments/internal/store"
 )
 
-var mediaMIME = map[string]struct {
+var mediaMIME = func() map[string]struct {
 	kind string
 	ext  string
-}{
-	"image/jpeg":      {"image", ".jpg"},
-	"image/png":       {"image", ".png"},
-	"image/gif":       {"image", ".gif"},
-	"image/webp":      {"image", ".webp"},
-	"audio/mpeg":      {"audio", ".mp3"},
-	"audio/mp4":       {"audio", ".m4a"},
-	"audio/aac":       {"audio", ".aac"},
-	"audio/wav":       {"audio", ".wav"},
-	"audio/x-wav":     {"audio", ".wav"},
-	"audio/ogg":       {"audio", ".ogg"},
-	"video/mp4":       {"video", ".mp4"},
-	"video/webm":      {"video", ".webm"},
-	"video/quicktime": {"video", ".mov"},
-}
+} {
+	out := make(map[string]struct {
+		kind string
+		ext  string
+	}, len(media.Supported))
+	for k, v := range media.Supported {
+		out[k] = struct {
+			kind string
+			ext  string
+		}{v.Kind, v.Ext}
+	}
+	return out
+}()
 
 var extMIME = map[string]string{
 	".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".gif": "image/gif", ".webp": "image/webp",
+	".heic": "image/heic", ".heif": "image/heif",
 	".mp3": "audio/mpeg", ".m4a": "audio/mp4", ".aac": "audio/aac", ".wav": "audio/wav", ".ogg": "audio/ogg", ".oga": "audio/ogg",
 	".mp4": "video/mp4", ".webm": "video/webm", ".mov": "video/quicktime",
 }
@@ -124,50 +124,63 @@ func (s *Server) handleMediaUpload(w http.ResponseWriter, r *http.Request) {
 		writeError(w, badRequest("每个待办最多添加 20 个附件"))
 		return
 	}
-	key, err := auth.RandomToken(16)
+	token, err := auth.RandomToken(16)
 	if err != nil {
 		writeError(w, serverError(err))
 		return
 	}
-	key += mediaMIME[mimeType].ext
-	if err := os.MkdirAll(filepath.Join(s.cfg.MediaDir(), "objects"), 0o750); err != nil {
-		writeError(w, serverError(err))
-		return
-	}
-	dst, err := os.OpenFile(s.mediaPath(key), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o640)
+	objectsDir := filepath.Join(s.cfg.MediaDir(), "objects")
+	rawPath := filepath.Join(objectsDir, token+".upload")
+	written, err := media.SaveReader(rawPath, file, 0o750, 0o640)
 	if err != nil {
 		writeError(w, serverError(err))
 		return
 	}
-	written, copyErr := io.Copy(dst, file)
-	closeErr := dst.Close()
-	if copyErr != nil || closeErr != nil {
-		_ = os.Remove(s.mediaPath(key))
-		writeError(w, serverError(copyErr))
+	finalMime := mimeType
+	key := token + media.ExtFor(mimeType)
+	finalPath := s.mediaPath(key)
+	if media.IsHEIC(mimeType) {
+		jpgPath := filepath.Join(objectsDir, token+".jpg")
+		if err := media.TranscodeHEIC(rawPath, jpgPath); err != nil {
+			_ = os.Remove(rawPath)
+			slog.Warn("media.heic_failed", "task_id", task.ID, "error", err)
+			writeError(w, &APIError{Status: http.StatusUnsupportedMediaType, Code: "media.unsupported_type", Message: "这张照片格式不支持，请用 JPG 或 PNG"})
+			return
+		}
+		_ = os.Remove(rawPath)
+		finalMime = "image/jpeg"
+		key = token + ".jpg"
+		finalPath = jpgPath
+	} else if err := os.Rename(rawPath, finalPath); err != nil {
+		_ = os.Remove(rawPath)
+		writeError(w, serverError(err))
 		return
+	}
+	if info, statErr := os.Stat(finalPath); statErr == nil {
+		written = info.Size()
 	}
 	name := filepath.Base(header.Filename)
-	media := &model.TaskMedia{
+	taskMedia := &model.TaskMedia{
 		TaskID:         task.ID,
 		OccurrenceDate: occurrence,
 		StorageKey:     key,
 		OriginalName:   &name,
 		MediaType:      kind,
-		MimeType:       mimeType,
+		MimeType:       finalMime,
 		SizeBytes:      written,
 		CreatedBy:      u.ID,
 	}
-	id, err := s.store.CreateMedia(r.Context(), media)
+	id, err := s.store.CreateMedia(r.Context(), taskMedia)
 	if err != nil {
-		_ = os.Remove(s.mediaPath(key))
+		_ = os.Remove(finalPath)
 		writeError(w, serverError(err))
 		return
 	}
-	media.ID = id
+	taskMedia.ID = id
 	if kind == "image" {
-		_ = s.makeThumbnail(media)
+		_ = s.makeThumbnail(taskMedia)
 	}
-	writeJSON(w, http.StatusCreated, map[string]any{"media": media})
+	writeJSON(w, http.StatusCreated, map[string]any{"media": taskMedia})
 }
 
 func (s *Server) handleMediaGet(w http.ResponseWriter, r *http.Request, thumbnail bool) {
@@ -187,7 +200,7 @@ func (s *Server) handleMediaGet(w http.ResponseWriter, r *http.Request, thumbnai
 		return
 	}
 	task, err := s.store.GetTask(r.Context(), media.TaskID)
-	if err != nil || !canReadTask(u, task) {
+	if err != nil || !canReadTask(u, task) || !s.canReadTaskMedia(r, u, task.ID) {
 		writeError(w, notFound("附件不存在"))
 		return
 	}
@@ -358,20 +371,5 @@ func detectMedia(file interface {
 	Read([]byte) (int, error)
 	Seek(int64, int) (int64, error)
 }, filename string) (string, string, bool) {
-	head := make([]byte, 512)
-	n, _ := io.ReadFull(file, head)
-	if _, err := file.Seek(0, io.SeekStart); err != nil {
-		return "", "", false
-	}
-	sniffed := http.DetectContentType(head[:n])
-	if _, ok := mediaMIME[sniffed]; ok {
-		info := mediaMIME[sniffed]
-		return sniffed, info.kind, true
-	}
-	ext := strings.ToLower(filepath.Ext(filename))
-	if mimeType, ok := extMIME[ext]; ok {
-		info := mediaMIME[mimeType]
-		return mimeType, info.kind, true
-	}
-	return "", "", false
+	return media.Detect(file, filename)
 }

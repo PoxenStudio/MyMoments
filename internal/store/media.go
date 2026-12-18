@@ -92,9 +92,12 @@ func (s *Store) CountMedia(ctx context.Context, taskID int64, occurrenceDate *st
 	return n, err
 }
 
-// MediaTotalBytes 统计家庭媒体总占用。
+// MediaTotalBytes 统计家庭媒体总占用（待办与财务附件并集）。
 func (s *Store) MediaTotalBytes(ctx context.Context) (int64, error) {
 	var n int64
-	err := s.DB.QueryRowContext(ctx, `SELECT COALESCE(SUM(size_bytes), 0) FROM task_media`).Scan(&n)
+	err := s.DB.QueryRowContext(ctx, `SELECT
+		(SELECT COALESCE(SUM(size_bytes), 0) FROM task_media) +
+		(SELECT COALESCE(SUM(size_bytes), 0) FROM finance_entry_attachments) +
+		(SELECT COALESCE(SUM(size_bytes), 0) FROM finance_record_attachments)`).Scan(&n)
 	return n, err
 }

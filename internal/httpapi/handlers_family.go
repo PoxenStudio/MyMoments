@@ -3,6 +3,7 @@ package httpapi
 import (
 	"database/sql"
 	"encoding/json"
+	"log/slog"
 	"net/http"
 	"strings"
 	"time"
@@ -118,11 +119,12 @@ func (s *Server) handleMemberCreate(w http.ResponseWriter, r *http.Request) {
 }
 
 type memberPatchRequest struct {
-	DisplayName *string `json:"displayName"`
-	Relation    *string `json:"relation"`
-	AvatarKey   *string `json:"avatarKey"`
-	Role        *string `json:"role"`
-	Status      *string `json:"status"`
+	DisplayName          *string `json:"displayName"`
+	Relation             *string `json:"relation"`
+	AvatarKey            *string `json:"avatarKey"`
+	Role                 *string `json:"role"`
+	Status               *string `json:"status"`
+	FinanceViewHousehold *bool   `json:"financeViewHousehold"`
 }
 
 func (s *Server) handleMemberPatch(w http.ResponseWriter, r *http.Request) {
@@ -147,9 +149,12 @@ func (s *Server) handleMemberPatch(w http.ResponseWriter, r *http.Request) {
 		writeError(w, forbidden("仅管理员可以修改其他成员"))
 		return
 	}
-	if actor.Role != "admin" && (req.Role != nil || req.Status != nil) {
-		writeError(w, forbidden("只有管理员可以调整角色或状态"))
+	if actor.Role != "admin" && (req.Role != nil || req.Status != nil || req.FinanceViewHousehold != nil) {
+		writeError(w, forbidden("只有管理员可以调整角色、状态或财务查看权限"))
 		return
+	}
+	if req.FinanceViewHousehold != nil {
+		target.FinanceViewHousehold = *req.FinanceViewHousehold
 	}
 	if req.DisplayName != nil {
 		name := strings.TrimSpace(*req.DisplayName)
@@ -223,6 +228,11 @@ func (s *Server) handleMemberPatch(w http.ResponseWriter, r *http.Request) {
 	}
 	if target.Status == "inactive" {
 		_ = s.store.DeleteUserSessions(r.Context(), target.ID)
+		if deactivating {
+			if err := s.store.PauseTemplatesByUser(r.Context(), target.ID); err != nil {
+				slog.Warn("finance.recurring.pause_on_deactivate_failed", "user_id", target.ID, "error", err)
+			}
+		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"user": target.Public()})
 }

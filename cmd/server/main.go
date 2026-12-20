@@ -16,6 +16,7 @@ import (
 	"mymoments/internal/httpapi"
 	"mymoments/internal/jobs"
 	"mymoments/internal/logging"
+	"mymoments/internal/runlock"
 	"mymoments/internal/store"
 )
 
@@ -44,6 +45,12 @@ func run(cfg config.Config) error {
 	defer stop()
 
 	slog.Info("startup", "step", "db-open", "db", cfg.DBPath())
+	lock, err := runlock.Acquire(cfg.DataDir)
+	if err != nil {
+		slog.Error("startup", "step", "data-lock", "data_dir", cfg.DataDir, "err", err)
+		return err
+	}
+	defer lock.Release()
 	st, err := store.Open(ctx, cfg.DSN())
 	if err != nil {
 		slog.Error("startup", "step", "db-open", "err", err)

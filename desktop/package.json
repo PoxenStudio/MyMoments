@@ -1,0 +1,15 @@
+{
+  "name": "mymoments-desktop",
+  "private": true,
+  "version": "0.1.0",
+  "description": "朝夕桌面版",
+  "scripts": {
+    "tauri": "tauri",
+    "backend": "bash scripts/build-backend.sh",
+    "dev": "tauri dev",
+    "build": "tauri build"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.9.1"
+  }
+}

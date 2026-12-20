@@ -17,6 +17,7 @@
 | [09-tauri-apps.md](09-tauri-apps.md) | Tauri 跨平台壳：macOS / iOS / Android 连接已有服务器、全屏 webview、生命周期与未签名打包流水线 |
 | [10-family-finance.md](10-family-finance.md) | 家庭记账模块：账目、归类、周期、预算、存钱目标、账务档案、往来勾清、统计日历、附件与权限审计 |
 | [11-health-info.md](11-health-info.md) | 家庭健康信息模块：成员健康资料、打卡与带出、分型判定与只读标准表、自建 SVG 趋势图、自定义指标、超范围提醒与通知集成 |
+| [12-desktop.md](12-desktop.md) | 桌面版：Tauri 2 壳封装内嵌前端的 Go 后端，首启向导、托盘、单实例、自启、数据目录与三端 GitHub Actions 打包 |
 
 ## 技术栈总览
 

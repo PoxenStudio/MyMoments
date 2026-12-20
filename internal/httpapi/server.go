@@ -94,8 +94,11 @@ func (s *Server) healthEngineFor(cfg *health.Config) (*health.Engine, error) {
 	return engine, nil
 }
 
-// readVersion 读取构建时写入 /version.txt 的版本号（通常是打包分支名），缺失或为空时使用默认版本。
+// readVersion 优先读取桌面壳传入的版本号，其次读取 /version.txt，缺失或为空时使用默认版本。
 func readVersion() string {
+	if v := strings.TrimSpace(os.Getenv("MYMOMENTS_VERSION")); v != "" {
+		return v
+	}
 	b, err := os.ReadFile(appVersionFile)
 	if err != nil {
 		return defaultAppVersion

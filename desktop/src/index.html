@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <title>朝夕</title>
+    <style>
+      :root {
+        --ink: #292524;
+        --muted: #78716c;
+        --canvas: #f5f5f5;
+        --line: #e7e5e4;
+        --danger: #b91c1c;
+      }
+      * { box-sizing: border-box; }
+      html, body { height: 100%; }
+      body {
+        margin: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        background: var(--canvas);
+        color: var(--ink);
+        font-family: -apple-system, "PingFang SC", "Helvetica Neue", "Microsoft YaHei", sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      .card {
+        width: 100%;
+        max-width: 520px;
+        padding: 32px 28px 24px;
+        background: #fff;
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        box-shadow: 0 12px 40px rgba(41, 37, 36, 0.08);
+      }
+      h1 { margin: 0 0 6px; font-size: 22px; letter-spacing: 0.02em; }
+      .lede { margin: 0 0 22px; font-size: 13px; line-height: 1.6; color: var(--muted); }
+      label { display: block; font-size: 12px; font-weight: 600; margin: 16px 0 8px; }
+      input[type="text"], input[type="number"] {
+        width: 100%;
+        min-height: 44px;
+        padding: 11px 12px;
+        font-size: 15px;
+        font-family: inherit;
+        color: var(--ink);
+        background: var(--canvas);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        outline: none;
+      }
+      input[type="text"]:focus, input[type="number"]:focus { border-color: var(--ink); }
+      input[type="text"]:focus-visible, input[type="number"]:focus-visible,
+      .check input:focus-visible, button:focus-visible {
+        outline: 2px solid var(--ink);
+        outline-offset: 2px;
+      }
+      .hint { margin: 8px 0 0; font-size: 12px; line-height: 1.6; color: var(--muted); }
+      .check {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-height: 44px;
+        margin: 10px 0 0;
+        font-size: 14px;
+        font-weight: 500;
+        cursor: pointer;
+      }
+      .check input { width: 18px; height: 18px; accent-color: var(--ink); }
+      .indent { margin-top: 2px; padding-left: 28px; }
+      button {
+        width: 100%;
+        min-height: 44px;
+        margin-top: 16px;
+        padding: 12px;
+        font-size: 15px;
+        font-family: inherit;
+        font-weight: 600;
+        color: #fff;
+        background: var(--ink);
+        border: 0;
+        border-radius: 10px;
+        cursor: pointer;
+      }
+      button:disabled { opacity: 0.6; cursor: progress; }
+      button.secondary { color: var(--ink); background: var(--canvas); border: 1px solid var(--line); font-weight: 500; }
+      .error { margin: 12px 0 0; font-size: 12px; line-height: 1.6; color: var(--danger); white-space: pre-wrap; }
+      .status {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 16px;
+        font-size: 14px;
+        line-height: 1.6;
+        color: var(--ink);
+        background: var(--canvas);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+      }
+      .spinner {
+        flex: 0 0 auto;
+        width: 14px;
+        height: 14px;
+        border: 2px solid #d6d3d1;
+        border-top-color: var(--ink);
+        border-radius: 50%;
+        animation: spin 0.8s linear infinite;
+      }
+      @keyframes spin { to { transform: rotate(360deg); } }
+      @media (prefers-reduced-motion: reduce) {
+        .spinner { animation: none; }
+      }
+      .footer { margin: 20px 0 0; font-size: 12px; text-align: center; color: var(--muted); }
+      [hidden] { display: none !important; }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <h1>朝夕</h1>
+      <p class="lede">桌面版 · 后端和界面都在这个应用里，数据保存在本机。</p>
+
+      <p id="config-error" class="error" role="alert" hidden></p>
+
+      <form id="setup-form" novalidate>
+        <label for="data-dir">数据目录</label>
+        <input id="data-dir" name="data-dir" type="text" autocomplete="off" spellcheck="false" />
+        <p class="hint">升级或卸载不会删除这个目录。从 Docker 迁移时，把原 /data 里的内容复制到这里再启动。</p>
+
+        <label for="port">服务端口</label>
+        <input id="port" name="port" type="number" min="1" max="65535" inputmode="numeric" />
+        <p class="hint">默认 8080，被占用时会自动换一个空闲端口。</p>
+
+        <label class="check">
+          <input id="lan" type="checkbox" />
+          <span>允许局域网访问</span>
+        </label>
+        <p class="hint indent">家庭初始化完成前只在本机可访问，初始化完成后会自动开放局域网；连不上时检查系统防火墙。</p>
+
+        <label class="check">
+          <input id="autostart" type="checkbox" />
+          <span>开机自动启动</span>
+        </label>
+
+        <p id="setup-error" class="error" role="alert" hidden></p>
+        <button id="start-btn" type="submit">开始使用</button>
+      </form>
+
+      <div id="progress" hidden>
+        <div class="status">
+          <span class="spinner"></span>
+          <span id="progress-text" aria-live="polite">正在启动服务…</span>
+        </div>
+        <p id="error-box" class="error" role="alert" hidden></p>
+        <button id="retry-btn" class="secondary" type="button" hidden>重试</button>
+        <button id="quit-btn" class="secondary" type="button">退出</button>
+      </div>
+
+      <p class="footer">朝夕桌面版</p>
+    </main>
+
+    <script>
+      const invoke = window.__TAURI__.core.invoke;
+      const $ = (id) => document.getElementById(id);
+
+      function showError(target, message) {
+        const box = $(target);
+        box.textContent = String(message || '操作失败，请重试');
+        box.hidden = false;
+      }
+
+      function showProgress() {
+        $('setup-form').hidden = true;
+        $('progress').hidden = false;
+      }
+
+      function showStartError(message) {
+        showProgress();
+        $('progress-text').textContent = '启动失败';
+        const spinner = document.querySelector('#progress .spinner');
+        if (spinner) spinner.hidden = true;
+        showError('error-box', message);
+        $('retry-btn').hidden = false;
+      }
+
+      function setStartingText(text) {
+        $('progress-text').textContent = text;
+        const spinner = document.querySelector('#progress .spinner');
+        if (spinner) spinner.hidden = false;
+        $('error-box').hidden = true;
+        $('retry-btn').hidden = true;
+      }
+
+      async function poll() {
+        try {
+          const status = await invoke('get_status');
+          if (status.error) {
+            showStartError(status.error);
+          } else if (status.running) {
+            $('progress-text').textContent = '服务已启动，正在打开界面…';
+            const spinner = document.querySelector('#progress .spinner');
+            if (spinner) spinner.hidden = false;
+            $('error-box').hidden = true;
+            $('retry-btn').hidden = true;
+          }
+        } catch (_) {}
+        setTimeout(poll, 1200);
+      }
+
+      async function init() {
+        try {
+          const info = await invoke('get_bootstrap');
+          $('data-dir').value = info.dataDir || '';
+          $('port').value = String(info.port || 8080);
+          $('lan').checked = !!info.lan;
+          $('autostart').checked = !!info.autostart;
+          if (info.configError) {
+            showError('config-error', info.configError);
+          }
+          if (info.configured) {
+            showProgress();
+            if (info.error) showStartError(info.error);
+            poll();
+          }
+        } catch (err) {
+          showStartError(typeof err === 'string' ? err : (err && err.message) || '读取配置失败');
+        }
+      }
+
+      $('setup-form').addEventListener('submit', async (event) => {
+        event.preventDefault();
+        $('setup-error').hidden = true;
+        const dataDir = $('data-dir').value.trim();
+        const port = Number($('port').value);
+        if (!dataDir) {
+          showError('setup-error', '请填写数据目录');
+          return;
+        }
+        if (!Number.isInteger(port) || port < 1 || port > 65535) {
+          showError('setup-error', '端口需要是 1 到 65535 之间的整数');
+          return;
+        }
+        const button = $('start-btn');
+        button.disabled = true;
+        try {
+          await invoke('save_setup', {
+            dataDir,
+            port,
+            lan: $('lan').checked,
+            autostart: $('autostart').checked,
+          });
+          $('config-error').hidden = true;
+          showProgress();
+          setStartingText('正在启动服务…');
+          poll();
+        } catch (err) {
+          button.disabled = false;
+          showError('setup-error', typeof err === 'string' ? err : (err && err.message) || '保存失败，请重试');
+        }
+      });
+
+      $('retry-btn').addEventListener('click', async () => {
+        setStartingText('正在重新启动服务…');
+        try {
+          await invoke('restart_backend');
+        } catch (err) {
+          showStartError(typeof err === 'string' ? err : (err && err.message) || '重启失败');
+        }
+      });
+
+      $('quit-btn').addEventListener('click', () => invoke('quit_app_command'));
+
+      init();
+    </script>
+  </body>
+</html>

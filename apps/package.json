@@ -1,7 +1,7 @@
 {
   "name": "mymoments-apps",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "朝夕 macOS / iOS / Android 原生壳",
   "scripts": {
     "tauri": "tauri"

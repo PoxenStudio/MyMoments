@@ -17,7 +17,7 @@ coverage/
 !/data/config/**
 
 docs/spec
-
+artifacts/
 test/vcards/*
 
 # 前端构建产物（保留占位 index，保证 go:embed 可编译）

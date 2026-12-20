@@ -17,6 +17,7 @@ from playwright.sync_api import Page, TimeoutError as PWTimeoutError, sync_playw
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from suite_config import (  # noqa: E402
     ADMIN_PASSWORD,
+    ADMIN_USERNAME,
     API_URL,
     BASE_URL,
     DATA_DIR,
@@ -90,7 +91,7 @@ class Suite:
         with open(f"{LOG_DIR}/issues.json", "w", encoding="utf-8") as f:
             json.dump(self.issues, f, ensure_ascii=False, indent=2)
 
-    def shot(self, name: str, full: bool = True) -> str:
+    def shot(self, name: str, full: bool = False) -> str:
         assert self.page is not None
         path = f"{SCREENSHOT_DIR}/{name}"
         self.page.screenshot(path=path, full_page=full)
@@ -208,7 +209,7 @@ class Suite:
         self.page.wait_for_url("**/setup", timeout=15000)
         self.shot("01-setup.png")
         self.page.locator("#setup-household").fill(HOUSEHOLD_NAME)
-        self.page.locator("#setup-username").fill("dad")
+        self.page.locator("#setup-username").fill(ADMIN_USERNAME)
         self.page.locator("#setup-display").fill("爸爸")
         self.page.locator("#setup-password").fill(ADMIN_PASSWORD)
         self.page.locator("#setup-confirm").fill(ADMIN_PASSWORD)
@@ -224,13 +225,13 @@ class Suite:
         self.logout()
         self.shot("02-login.png")
         self.goto("/login")
-        self.page.locator("#login-username").fill("dad")
+        self.page.locator("#login-username").fill(ADMIN_USERNAME)
         self.page.locator("#login-password").fill("WrongPass123")
         self.page.get_by_role("button", name="登录").click()
         self.page.wait_for_timeout(800)
         if "/login" not in self.page.url:
             self.issue("TC-02", "登录页", "错误密码未拦截", "输入错误密码登录", "停留登录页并提示错误", self.page.url)
-        self.login("dad", ADMIN_PASSWORD)
+        self.login(ADMIN_USERNAME, ADMIN_PASSWORD)
         self.mark("TC-02")
 
     # ---------------- TC-03/04 members ----------------
@@ -324,7 +325,7 @@ class Suite:
         self.wait_main()
         self.mark("TC-05")
         self.logout()
-        self.login("dad", ADMIN_PASSWORD)
+        self.login(ADMIN_USERNAME, ADMIN_PASSWORD)
 
     # ---------------- mention helper ----------------
     def fill_mention_text(self, locator, text: str, mention: str | None = None) -> None:
@@ -1874,7 +1875,7 @@ class Suite:
         self.page.wait_for_timeout(500)
         # 爸爸登录查看提醒并点击跳转
         self.logout()
-        self.login("dad", ADMIN_PASSWORD)
+        self.login(ADMIN_USERNAME, ADMIN_PASSWORD)
         self.page.locator('[aria-label="消息通知"]').click()
         notif = self.dialog("消息通知")
         notif.wait_for(state="visible", timeout=10000)

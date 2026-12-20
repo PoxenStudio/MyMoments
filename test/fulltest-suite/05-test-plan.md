@@ -31,7 +31,7 @@
 - 重置后通过 WebUI `/setup` 创建管理员并设置固定测试密码，不使用任何业务 API 写入数据。
 - 执行完成后保留最终数据，不做清理。
 - 执行入口：`python3 test/fulltest-suite/run_suite.py`；数据配置在 `suite_config.py`，vCard 夹具在 `fixtures/zhouming.vcf`，日志写入 `test/fulltest-suite/logs/`，截图写入 `test/fulltest-suite/screenshots/`。
-- 浏览器：Chrome，视口 1440×900；关键页面使用 `page.screenshot(full_page=True)`。
+- 浏览器：Chrome，视口 1440×900；关键页面只截取当前视口区域（`page.screenshot(full_page=False)`）。
 - 管理员爸爸在初始化后通过成员详情补充家庭关系、性别与出生日期，确保年龄判定生效。
 - 首页默认只展示今日概览、待办、行事历、生日、我的提醒；测试中在「整理首页」开启记账、天气卡片后再验证卡片展示与天气设置。
 
@@ -39,7 +39,7 @@
 
 | 角色 | 用户名 | 称呼 | 关系 | 性别 | 出生日期 | 2026-12-20 年龄 | 初始密码 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 管理员/爸爸 | dad | 爸爸 | 爸爸 | 男 | 1981-05-12 | 45 | Dad@2026test（初始化设置） |
+| 管理员/爸爸 | admin | 爸爸 | 爸爸 | 男 | 1981-05-12 | 45 | 123456（初始化设置） |
 | 妈妈 | mom | 妈妈 | 妈妈 | 女 | 1984-08-20 | 42 | Mom@2026init → Mom@2026test |
 | 哥哥 | brother | 哥哥 | 儿子 | 男 | 2010-03-15 | 16 | Bro@2026init |
 | 妹妹 | sister | 妹妹 | 女儿 | 女 | 2014-09-08 | 12 | Sis@2026init |

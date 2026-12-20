@@ -10,7 +10,8 @@ SCREENSHOT_DIR = f"{SUITE_DIR}/screenshots"
 LOG_DIR = f"{SUITE_DIR}/logs"
 DATA_DIR = f"{ROOT}/data"
 
-ADMIN_PASSWORD = "Dad@2026test"
+ADMIN_USERNAME = "admin"
+ADMIN_PASSWORD = "123456"
 HOUSEHOLD_NAME = "时光测试家庭"
 
 MEMBERS = [

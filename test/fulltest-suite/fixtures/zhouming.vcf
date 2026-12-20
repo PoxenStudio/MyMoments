@@ -1,0 +1,10 @@
+BEGIN:VCARD
+VERSION:3.0
+N:周;明;;;
+FN:周明
+TEL;TYPE=CELL:13800138007
+EMAIL:zhouming@example.com
+ORG:社区羽毛球俱乐部
+TITLE:球友
+NOTE:vCard 导入测试联系人
+END:VCARD

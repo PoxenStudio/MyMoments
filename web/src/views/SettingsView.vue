@@ -187,6 +187,8 @@ onMounted(() => {
                 :name="profile.displayName || auth.user?.displayName || '?'"
                 :size="52"
                 :src="avatarUrl(auth.user?.avatarKey)"
+                :relation="auth.user?.relation"
+                :gender="auth.user?.gender"
               />
               <span class="settings__avatar-edit"><AppIcon name="camera" :size="14" /></span>
             </button>

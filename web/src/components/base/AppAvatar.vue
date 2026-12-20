@@ -1,13 +1,29 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import { useFamilyStore } from '@/stores/family';
+import { defaultAvatarUrl } from '@/utils/avatar';
 
 const props = withDefaults(defineProps<{
   name: string;
   size?: number;
   src?: string | null;
+  relation?: string | null;
+  gender?: string | null;
 }>(), {
   size: 36,
   src: null,
+  relation: null,
+  gender: null,
+});
+
+const family = useFamilyStore();
+const matchedMember = computed(() => family.members.find((member) => member.displayName === props.name) ?? null);
+const resolvedSrc = computed(() => {
+  if (props.src) return props.src;
+  const relation = props.relation ?? matchedMember.value?.relation ?? null;
+  const gender = props.gender ?? matchedMember.value?.gender ?? null;
+  const isMember = Boolean(matchedMember.value || props.relation || props.gender);
+  return defaultAvatarUrl(props.name, relation, gender, isMember);
 });
 
 const palette = [
@@ -29,11 +45,11 @@ const initial = computed(() => (props.name || '?').trim().charAt(0));
 <template>
   <span
     class="at-avatar"
-    :style="{ width: `${size}px`, height: `${size}px`, background: src ? undefined : color, fontSize: `${Math.max(12, size * 0.4)}px` }"
+    :style="{ width: `${size}px`, height: `${size}px`, background: resolvedSrc ? undefined : color, fontSize: `${Math.max(12, size * 0.4)}px` }"
     :aria-label="name"
     role="img"
   >
-    <img v-if="src" :src="src" :alt="name" class="at-avatar__img" />
+    <img v-if="resolvedSrc" :src="resolvedSrc" :alt="name" class="at-avatar__img" />
     <template v-else>{{ initial }}</template>
   </span>
 </template>

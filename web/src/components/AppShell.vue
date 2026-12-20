@@ -396,7 +396,7 @@ async function toggleScheme(): Promise<void> {
         </RouterLink>
 
         <div class="sidebar__user">
-          <AppAvatar :name="initials" :size="32" :src="avatarUrl(auth.user?.avatarKey)" />
+          <AppAvatar :name="initials" :size="32" :src="avatarUrl(auth.user?.avatarKey)" :relation="auth.user?.relation" :gender="auth.user?.gender" />
           <span class="sidebar__user-meta">
             <span class="sidebar__user-name">{{ auth.user?.displayName }}</span>
             <span class="sidebar__user-role">{{ roleLabel }}</span>
@@ -456,7 +456,7 @@ async function toggleScheme(): Promise<void> {
                 :aria-expanded="menuOpen"
                 @click.stop="menuOpen = !menuOpen"
               >
-                <AppAvatar :name="initials" :size="32" :src="avatarUrl(auth.user?.avatarKey)" />
+                <AppAvatar :name="initials" :size="32" :src="avatarUrl(auth.user?.avatarKey)" :relation="auth.user?.relation" :gender="auth.user?.gender" />
               </button>
               <Transition name="menu">
                 <div v-if="menuOpen" class="avatar-menu__panel" role="menu">

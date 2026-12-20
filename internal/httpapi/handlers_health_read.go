@@ -270,6 +270,17 @@ func (s *Server) healthRecordDTOFor(ctx context.Context, cfg *health.Config, act
 	}
 }
 
+func excludeHealthMetricKey(order []string, excluded string) []string {
+	filtered := make([]string, 0, len(order))
+	for _, key := range order {
+		if key == excluded {
+			continue
+		}
+		filtered = append(filtered, key)
+	}
+	return filtered
+}
+
 func healthMemberOrder(cfg *health.Config, member *model.User, date string, loc *time.Location) (string, []string, int) {
 	group := health.AgeGroupGeneral
 	if age, ok := healthAgeAt(member, date, loc); ok {
@@ -595,6 +606,10 @@ func (s *Server) handleHealthCheckinContext(w http.ResponseWriter, r *http.Reque
 	}
 	if age, ok := healthAgeAt(member, date, loc); ok {
 		response.Member.AgeYears = &age
+		if age >= 40 {
+			order = excludeHealthMetricKey(order, health.MetricVision)
+			response.Order = order
+		}
 	}
 	existing, err := s.store.HealthRecordByDate(ctx, member.ID, date)
 	if err != nil {

@@ -27,16 +27,29 @@ func TestFinanceEntryPermissionsAndExchangeFlow(t *testing.T) {
 	if len(cats) == 0 {
 		t.Fatal("expected seeded categories")
 	}
+	if yearFestivals, ok := meta["yearFestivals"].([]any); !ok || len(yearFestivals) == 0 {
+		t.Fatalf("expected yearFestivals in finance meta, got %v", meta["yearFestivals"])
+	}
 	var expenseCatID int64
+	favorChildFound := false
 	for _, raw := range cats {
 		c := raw.(map[string]any)
-		if c["appliesTo"] == "expense" {
+		if c["appliesTo"] == "expense" && expenseCatID == 0 {
 			expenseCatID = int64(c["id"].(float64))
-			break
+		}
+		if children, ok := c["children"].([]any); ok {
+			for _, childRaw := range children {
+				if childRaw.(map[string]any)["name"] == "婚礼随礼" {
+					favorChildFound = true
+				}
+			}
 		}
 	}
 	if expenseCatID == 0 {
 		t.Fatal("expense category not found")
+	}
+	if !favorChildFound {
+		t.Fatal("expected seeded favor child categories")
 	}
 	date := todayString()
 	status, created := call(t, memberA, http.MethodPost, base+"/finance/entries", map[string]any{
@@ -107,10 +120,13 @@ func TestFinanceEntryPermissionsAndExchangeFlow(t *testing.T) {
 	status, borrow = call(t, memberA, http.MethodPost, base+"/finance/entries", map[string]any{
 		"bookType": "family", "domain": "loan", "direction": "borrow", "stance": "receivable",
 		"objectType": "user", "objectId": bobID, "amountCents": 5000, "entryDate": date,
-		"paymentMethod": "cash",
+		"paymentMethod": "cash", "favorReason": "朋友周转",
 	})
 	if status != http.StatusCreated {
 		t.Fatalf("create loan borrow: %d %v", status, borrow)
+	}
+	if reason, _ := borrow["entry"].(map[string]any)["favorReason"].(string); reason != "朋友周转" {
+		t.Fatalf("expected loan favorReason persisted, got %v", borrow["entry"])
 	}
 	borrowID := int64(borrow["entry"].(map[string]any)["id"].(float64))
 	status, ret := call(t, memberA, http.MethodPost, base+"/finance/entries", map[string]any{

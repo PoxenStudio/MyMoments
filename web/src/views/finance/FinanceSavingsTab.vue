@@ -87,7 +87,8 @@ async function saveGoal(): Promise<void> {
 
 async function loadGoalDetail(id: number): Promise<void> {
   try {
-    const [g, p] = await Promise.all([financeApi.savingsGoal(id), financeApi.savingsPeriods(id, goalYear.value)]);
+    const g = await financeApi.savingsGoal(id);
+    const p = await financeApi.savingsPeriods(id, goalYear.value);
     goalDetail.value = g;
     goalPeriods.value = p.items;
     goalSummary.value = p.summary;

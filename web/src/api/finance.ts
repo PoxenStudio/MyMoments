@@ -157,6 +157,7 @@ export interface FinanceMeta {
   tags: FinanceTag[];
   paymentMethods: { key: string; label: string }[];
   festivals: { festivalKey: string; name: string; enabled: boolean; amountCents: number }[];
+  yearFestivals?: { festivalKey: string; name: string; enabled: boolean; amountCents: number; month: number }[];
   budgetEnabled: boolean;
   members: { id: number; displayName: string; relation?: string | null; status: string }[];
   canManageCategories: boolean;

@@ -93,7 +93,7 @@ func (c Config) DBPath() string {
 
 // DSN 返回 SQLite 连接串，开启外键、WAL 与忙等待。
 func (c Config) DSN() string {
-	return "file:" + c.DBPath() + "?_pragma=foreign_keys(1)&_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)&_pragma=synchronous(NORMAL)"
+	return "file:" + c.DBPath() + "?_pragma=foreign_keys(1)&_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)&_pragma=synchronous(NORMAL)&_txlock=immediate"
 }
 
 // MediaDir 是受控媒体目录。

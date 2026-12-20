@@ -52,7 +52,18 @@ func (s *Store) Close() error { return s.DB.Close() }
 
 // Migrate 按文件名顺序执行未应用的迁移，失败即中止。
 func (s *Store) Migrate(ctx context.Context) error {
-	if _, err := s.DB.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS schema_migrations (
+	conn, err := s.DB.Conn(ctx)
+	if err != nil {
+		return fmt.Errorf("acquire migration connection: %w", err)
+	}
+	defer conn.Close()
+	if _, err := conn.ExecContext(ctx, `PRAGMA foreign_keys = OFF`); err != nil {
+		return fmt.Errorf("disable foreign keys for migration: %w", err)
+	}
+	defer func() {
+		_, _ = conn.ExecContext(context.Background(), `PRAGMA foreign_keys = ON`)
+	}()
+	if _, err := conn.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS schema_migrations (
 		version INTEGER PRIMARY KEY,
 		name TEXT NOT NULL,
 		applied_at INTEGER NOT NULL
@@ -77,7 +88,7 @@ func (s *Store) Migrate(ctx context.Context) error {
 			return err
 		}
 		var appliedName string
-		err = s.DB.QueryRowContext(ctx, `SELECT name FROM schema_migrations WHERE version = ?`, version).Scan(&appliedName)
+		err = conn.QueryRowContext(ctx, `SELECT name FROM schema_migrations WHERE version = ?`, version).Scan(&appliedName)
 		switch {
 		case err == nil:
 			if appliedName == name {
@@ -93,16 +104,23 @@ func (s *Store) Migrate(ctx context.Context) error {
 		if err != nil {
 			return fmt.Errorf("read migration %s: %w", name, err)
 		}
-		if err := s.applyMigration(ctx, version, name, string(body)); err != nil {
+		if err := applyMigration(ctx, conn, version, name, string(body)); err != nil {
 			return err
 		}
 		slog.Info("migration applied", "version", version, "name", name)
 	}
+	var fkViolations int
+	if err := conn.QueryRowContext(ctx, `SELECT COUNT(*) FROM pragma_foreign_key_check()`).Scan(&fkViolations); err != nil {
+		return fmt.Errorf("foreign key check: %w", err)
+	}
+	if fkViolations > 0 {
+		return fmt.Errorf("foreign key check failed: %d violations", fkViolations)
+	}
 	return nil
 }
 
-func (s *Store) applyMigration(ctx context.Context, version int, name, body string) error {
-	tx, err := s.DB.BeginTx(ctx, nil)
+func applyMigration(ctx context.Context, conn *sql.Conn, version int, name, body string) error {
+	tx, err := conn.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("begin migration %s: %w", name, err)
 	}

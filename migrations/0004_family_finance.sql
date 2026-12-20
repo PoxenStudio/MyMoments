@@ -106,7 +106,7 @@ CREATE TABLE finance_entries (
   CHECK (
     (domain = 'family' AND direction IN ('expense','income','transfer') AND stance IS NULL AND object_type IS NULL AND object_id IS NULL AND category_id IS NOT NULL AND favor_reason IS NULL)
     OR
-    (domain = 'loan' AND book_type = 'family' AND direction IN ('borrow','return') AND stance IS NOT NULL AND category_id IS NULL AND object_type IS NOT NULL AND object_id IS NOT NULL AND favor_reason IS NULL)
+    (domain = 'loan' AND book_type = 'family' AND direction IN ('borrow','return') AND stance IS NOT NULL AND category_id IS NULL AND object_type IS NOT NULL AND object_id IS NOT NULL)
     OR
     (domain = 'favor' AND book_type = 'family' AND direction IN ('favor_in','favor_return') AND stance IS NULL AND category_id IS NOT NULL AND object_type IS NOT NULL AND object_id IS NOT NULL AND favor_reason IS NOT NULL)
   ),
@@ -399,10 +399,10 @@ WITH data(parent_key, key, name, sort) AS (VALUES
   ('inc.family','inc.family.parents','父母给的',1),('inc.family','inc.family.children','子女给的',2),
   ('inc.other','inc.other.secondhand','卖二手',1),('inc.other','inc.other.lottery','中奖',2),('inc.other','inc.other.accident','意外所得',3),
   ('tr.main','tr.main.credit','信用卡还款',1),('tr.main','tr.main.huabei','花呗还款',2),('tr.main','tr.main.cash','取现',3),('tr.main','tr.main.transfer','账户互转',4),
-  ('favor_out.gift','favor.gift.wedding','婚礼随礼',1),('favor_out.gift','favor.gift.funeral','白事随礼',2),('favor_out.gift','favor.gift.milestone','满月/升学/乔迁随礼',3),
-  ('favor_out.redpacket','favor.redpacket.newyear','压岁钱',1),('favor_out.redpacket','favor.redpacket.give','发红包',2),('favor_out.redpacket','favor.redpacket.return','回礼红包',3),
-  ('favor_in.gift','favor.in_gift.wedding','结婚礼金',1),('favor_in.gift','favor.in_gift.milestone','满月/升学/乔迁礼金',2),('favor_in.gift','favor.in_gift.funeral','白事回礼',3),
-  ('favor_in.redpacket','favor.in_redpacket.newyear','压岁钱',1),('favor_in.redpacket','favor.in_redpacket.receive','收红包',2),('favor_in.redpacket','favor.in_redpacket.elders','长辈红包',3)
+  ('favor.gift','favor.gift.wedding','婚礼随礼',1),('favor.gift','favor.gift.funeral','白事随礼',2),('favor.gift','favor.gift.milestone','满月/升学/乔迁随礼',3),
+  ('favor.redpacket','favor.redpacket.newyear','压岁钱',1),('favor.redpacket','favor.redpacket.give','发红包',2),('favor.redpacket','favor.redpacket.return','回礼红包',3),
+  ('favor.in_gift','favor.in_gift.wedding','结婚礼金',1),('favor.in_gift','favor.in_gift.milestone','满月/升学/乔迁礼金',2),('favor.in_gift','favor.in_gift.funeral','白事回礼',3),
+  ('favor.in_redpacket','favor.in_redpacket.newyear','压岁钱',1),('favor.in_redpacket','favor.in_redpacket.receive','收红包',2),('favor.in_redpacket','favor.in_redpacket.elders','长辈红包',3)
 )
 INSERT INTO finance_categories (applies_to, parent_id, builtin_key, name, sort_order, is_builtin, created_at, updated_at)
 SELECT p.applies_to, p.id, d.key, d.name, d.sort, 1, strftime('%s','now'), strftime('%s','now')

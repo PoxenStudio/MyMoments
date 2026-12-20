@@ -70,14 +70,30 @@ func (s *Server) handleFinanceMeta(w http.ResponseWriter, r *http.Request) {
 		now, _ := time.Parse("2006-01-02", today)
 		year, month = now.Year(), int(now.Month())
 	}
-	if err := s.store.EnsureBudgetYear(ctx, year, &u.ID); err != nil {
-		writeError(w, serverError(err))
-		return
-	}
-	bm, err := s.store.GetBudgetMonth(ctx, year, month, &u.ID)
+	months, err := s.store.GetBudgetYear(ctx, year, &u.ID)
 	if err != nil {
 		writeError(w, serverError(err))
 		return
+	}
+	if month < 1 || month > 12 {
+		writeError(w, badRequest("month 格式需为 YYYY-MM"))
+		return
+	}
+	bm := months[month-1]
+	type metaFestival struct {
+		FestivalKey string `json:"festivalKey"`
+		Name        string `json:"name"`
+		Enabled     bool   `json:"enabled"`
+		AmountCents int64  `json:"amountCents"`
+		Month       int    `json:"month"`
+	}
+	yearFestivals := make([]metaFestival, 0)
+	for _, m := range months {
+		for _, f := range m.Festivals {
+			yearFestivals = append(yearFestivals, metaFestival{
+				FestivalKey: f.FestivalKey, Name: f.Name, Enabled: f.Enabled, AmountCents: f.AmountCents, Month: m.Month,
+			})
+		}
 	}
 	cats, err := s.store.ListFinanceCategories(ctx, u.ID)
 	if err != nil {
@@ -117,6 +133,7 @@ func (s *Server) handleFinanceMeta(w http.ResponseWriter, r *http.Request) {
 		"tags":                tags,
 		"paymentMethods":      payments,
 		"festivals":           bm.Festivals,
+		"yearFestivals":       yearFestivals,
 		"budgetEnabled":       settings.Enabled,
 		"members":             members,
 		"canManageCategories": canManageCategory(u),

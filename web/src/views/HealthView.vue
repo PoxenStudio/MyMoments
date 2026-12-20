@@ -174,7 +174,7 @@ function memberLevel(member: (typeof store.overview)[number]): { tone: 'neutral'
         @keydown.space.prevent="store.selectMember(member.id)"
       >
         <div class="health__member-head">
-          <AppAvatar :name="member.displayName" :size="42" :src="avatarUrl(member.avatarKey)" />
+          <AppAvatar :name="member.displayName" :size="42" :src="avatarUrl(member.avatarKey)" :relation="member.relation" :gender="member.gender" />
           <div class="health__member-id">
             <strong>{{ member.displayName }}</strong>
             <span>{{ [member.relation, healthGenderText(member.gender), healthAgeText(member.ageYears)].filter(Boolean).join(' · ') }}</span>

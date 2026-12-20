@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="爷爷">
+  <rect width="128" height="128" rx="64" fill="#ede9fe"/>
+  <circle cx="102" cy="28" r="17" fill="#ddd6fe" opacity=".8"/>
+  <circle cx="22" cy="102" r="13" fill="#ddd6fe" opacity=".6"/>
+  <path d="M20 128c2-24 20-38 44-38s42 14 44 38z" fill="#8b5cf6"/>
+  <path d="M48 94c4 5 10 8 16 8s12-3 16-8l-5-4-11 5-11-5z" fill="#ffffff" opacity=".9"/>
+  <rect x="55" y="74" width="18" height="18" rx="8" fill="#e8b08d"/>
+  <circle cx="35" cy="57" r="5" fill="#f1c19e"/>
+  <circle cx="93" cy="57" r="5" fill="#f1c19e"/>
+  <circle cx="64" cy="55" r="28" fill="#f1c19e"/>
+  <path d="M36 52c1-18 12-29 28-29s27 11 28 29c-3-8-9-12-15-13-5 3-14 4-26 2-6 2-11 5-15 11z" fill="#d1d5db"/>
+  <path d="M39 46c2-10 9-16 18-18M89 46c-2-10-9-16-18-18" stroke="#b6bcc6" stroke-width="2" fill="none" stroke-linecap="round" opacity=".8"/>
+  <circle cx="53" cy="58" r="8.5" fill="none" stroke="#4b5563" stroke-width="2.4"/>
+  <circle cx="75" cy="58" r="8.5" fill="none" stroke="#4b5563" stroke-width="2.4"/>
+  <path d="M61.5 58h5" stroke="#4b5563" stroke-width="2.4" stroke-linecap="round"/>
+  <circle cx="53" cy="58" r="2.8" fill="#374151"/>
+  <circle cx="75" cy="58" r="2.8" fill="#374151"/>
+  <path d="M45 47c3-2 7-2 10-1M73 46c4-1 7-1 10 1" stroke="#9ca3af" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+  <path d="M57 69c2 3 4 4 7 4s5-1 7-4" stroke="#b65c4b" stroke-width="3" fill="none" stroke-linecap="round"/>
+  <path d="M58 66c3-2 9-2 12 0" stroke="#e5e7eb" stroke-width="3" fill="none" stroke-linecap="round"/>
+  <ellipse cx="43" cy="67" rx="5" ry="3" fill="#ef9c8d" opacity=".4"/>
+  <ellipse cx="85" cy="67" rx="5" ry="3" fill="#ef9c8d" opacity=".4"/>
+</svg>

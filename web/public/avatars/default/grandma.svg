@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="奶奶">
+  <rect width="128" height="128" rx="64" fill="#ffe4e6"/>
+  <circle cx="26" cy="28" r="16" fill="#fecdd3" opacity=".75"/>
+  <circle cx="104" cy="102" r="13" fill="#fecdd3" opacity=".6"/>
+  <path d="M22 128c2-23 19-37 42-37s40 14 42 37z" fill="#c084fc"/>
+  <path d="M49 94c4 5 9 8 15 8s11-3 15-8l-5-4-10 5-10-5z" fill="#ffffff" opacity=".9"/>
+  <rect x="55" y="74" width="18" height="18" rx="8" fill="#e8b08d"/>
+  <circle cx="64" cy="21" r="11" fill="#aeb4bd"/>
+  <path d="M35 62c-2-24 11-40 29-40s31 16 29 40l2 15c-6-8-8-16-8-26-5-9-12-13-23-13s-18 4-23 13c0 10-2 18-8 26z" fill="#aeb4bd"/>
+  <circle cx="35" cy="58" r="5" fill="#f3c6a4"/>
+  <circle cx="93" cy="58" r="5" fill="#f3c6a4"/>
+  <circle cx="64" cy="55" r="27" fill="#f3c6a4"/>
+  <path d="M39 49c3-12 12-19 25-19s22 7 25 19c-6-8-14-12-25-12s-19 4-25 12z" fill="#aeb4bd"/>
+  <circle cx="53" cy="58" r="8" fill="none" stroke="#9a6b4f" stroke-width="2.2"/>
+  <circle cx="75" cy="58" r="8" fill="none" stroke="#9a6b4f" stroke-width="2.2"/>
+  <path d="M61 58h6" stroke="#9a6b4f" stroke-width="2.2" stroke-linecap="round"/>
+  <circle cx="53" cy="58" r="2.8" fill="#4b3428"/>
+  <circle cx="75" cy="58" r="2.8" fill="#4b3428"/>
+  <path d="M57 69c2 3 4 4 7 4s5-1 7-4" stroke="#c25b6a" stroke-width="3" fill="none" stroke-linecap="round"/>
+  <ellipse cx="44" cy="67" rx="5" ry="3" fill="#f48fa0" opacity=".45"/>
+  <ellipse cx="84" cy="67" rx="5" ry="3" fill="#f48fa0" opacity=".45"/>
+  <circle cx="34" cy="67" r="2.4" fill="#f9fafb" stroke="#e5e7eb" stroke-width="1"/>
+  <circle cx="94" cy="67" r="2.4" fill="#f9fafb" stroke="#e5e7eb" stroke-width="1"/>
+</svg>

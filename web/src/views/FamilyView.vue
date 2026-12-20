@@ -639,7 +639,7 @@ onMounted(() => {
 
       <ul v-else class="family__list">
         <li v-for="member in sortedMembers" :key="member.id" class="family__member at-card" :class="{ 'is-inactive': member.status !== 'active' }">
-          <AppAvatar :name="member.displayName" :size="44" :src="avatarUrl(member.avatarKey)" />
+          <AppAvatar :name="member.displayName" :size="44" :src="avatarUrl(member.avatarKey)" :relation="member.relation" :gender="member.gender" />
           <div class="family__info">
             <div class="family__name-row">
               <span class="family__name">{{ member.displayName }}</span>
@@ -858,6 +858,8 @@ onMounted(() => {
                 :name="editTarget?.displayName ?? '?'"
                 :size="52"
                 :src="avatarUrl(editTarget?.avatarKey)"
+                :relation="editTarget?.relation"
+                :gender="editTarget?.gender"
               />
               <span class="family__avatar-badge"><AppIcon name="camera" :size="14" /></span>
             </button>

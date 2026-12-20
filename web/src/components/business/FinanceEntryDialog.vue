@@ -54,12 +54,14 @@ const merchant = ref('');
 const note = ref('');
 const tagText = ref('');
 const festivalKey = ref('');
+const remoteFestivals = ref<FinanceMeta['festivals']>([]);
 const refundText = ref('');
 const refundDate = ref('');
 const favorReason = ref('');
 const objectType = ref<'user' | 'contact' | ''>('');
 const objectId = ref<number | null>(null);
 const objectQuery = ref('');
+const searchedQuery = ref('');
 const objectUsers = ref<{ type: string; id: number; name: string; detail?: string; sameNameContact?: boolean }[]>([]);
 const objectContacts = ref<{ type: string; id: number; name: string; detail?: string }[]>([]);
 const todoMembers = ref<number[]>([]);
@@ -87,7 +89,22 @@ const categoryTree = computed(() => {
     .filter((c) => (want ? c.appliesTo === want : ['expense', 'income'].includes(c.appliesTo)))
     .map((c) => ({ ...c, children: (c.children ?? []).filter((child) => !child.isDisabled || child.id === categoryId.value) }));
 });
-const festivalOptions = computed(() => (props.meta?.festivals ?? []).filter((f) => f.enabled));
+const entryYearMonth = computed(() => {
+  const matched = /^(\d{4})-(\d{2})/.exec(entryDate.value);
+  if (!matched) return { year: 0, month: 0 };
+  return { year: Number(matched[1]), month: Number(matched[2]) };
+});
+const festivalOptions = computed(() => {
+  const { year, month } = entryYearMonth.value;
+  const metaYear = props.meta?.range?.year ?? 0;
+  if (year && metaYear && year !== metaYear) {
+    return remoteFestivals.value.filter((f) => f.enabled);
+  }
+  if (props.meta?.yearFestivals?.length) {
+    return props.meta.yearFestivals.filter((f) => f.enabled && f.month === month);
+  }
+  return (props.meta?.festivals ?? []).filter((f) => f.enabled);
+});
 const ownGoals = computed(() => (props.goals ?? []).filter((g) => g.status === 'active' && (g.ownerUserId === auth.user?.id || auth.user?.role === 'admin')));
 const allocTotal = computed(() => Object.values(allocs.value).reduce((sum, raw) => sum + (parseYuanToCents(raw) || 0), 0));
 const isLoan = computed(() => domain.value === 'loan');
@@ -128,6 +145,8 @@ function resetFromEntry(): void {
     objectType.value = e.objectType ?? '';
     objectId.value = e.objectId ?? null;
     objectSelectionName.value = e.objectName ?? '';
+    objectQuery.value = '';
+    searchedQuery.value = '';
     updateTemplateAmount.value = false;
     return;
   }
@@ -156,6 +175,8 @@ function resetFromEntry(): void {
   objectType.value = props.presetObject?.type ?? '';
   objectId.value = props.presetObject?.id ?? null;
   objectSelectionName.value = props.presetObject?.name ?? '';
+  objectQuery.value = '';
+  searchedQuery.value = '';
   todoMembers.value = [];
   todoTitle.value = '';
   allocs.value = {};
@@ -208,9 +229,41 @@ watch([direction, bookType], () => {
   if (!showFestival.value) festivalKey.value = '';
 });
 
+let festivalFetchKey = '';
+watch([() => entryYearMonth.value.year, () => entryYearMonth.value.month, showFestival], async ([year, month, show]) => {
+  if (!show || !year || !month) {
+    remoteFestivals.value = [];
+    festivalFetchKey = '';
+    return;
+  }
+  if (year === (props.meta?.range?.year ?? 0)) {
+    remoteFestivals.value = [];
+    festivalFetchKey = '';
+    return;
+  }
+  const key = `${year}-${String(month).padStart(2, '0')}`;
+  if (festivalFetchKey === key) return;
+  festivalFetchKey = key;
+  try {
+    const res = await financeApi.meta(key);
+    if (festivalFetchKey === key) remoteFestivals.value = res.festivals ?? [];
+  } catch {
+    if (festivalFetchKey === key) remoteFestivals.value = [];
+  }
+});
+
+watch([festivalOptions, entryDate], () => {
+  if (!festivalKey.value) return;
+  const { year } = entryYearMonth.value;
+  const metaYear = props.meta?.range?.year ?? 0;
+  if (year && metaYear && year !== metaYear && remoteFestivals.value.length === 0) return;
+  if (!festivalOptions.value.some((f) => f.festivalKey === festivalKey.value)) festivalKey.value = '';
+});
+
 async function searchObjects(): Promise<void> {
   try {
     const res = await financeApi.exchangeObjects(objectQuery.value);
+    searchedQuery.value = objectQuery.value.trim();
     objectUsers.value = res.users;
     objectContacts.value = res.contacts;
   } catch {
@@ -307,7 +360,7 @@ function buildPatchPayload(): Record<string, unknown> {
   };
   if (!isLoan.value) payload.categoryId = categoryId.value;
   if (isLoan.value) payload.stance = stance.value;
-  if (isFavor.value) payload.favorReason = favorReason.value;
+  if (isFavor.value || isLoan.value) payload.favorReason = favorReason.value;
   if (isLoan.value || isFavor.value) {
     payload.objectType = objectType.value;
     payload.objectId = objectId.value ?? 0;
@@ -471,13 +524,21 @@ function writeLocal(key: string, value: string): void {
         <button type="button" :aria-pressed="domain === 'favor'" :class="{ 'is-active': domain === 'favor' }" @click="domain = 'favor'">人情往来</button>
       </div>
 
-      <div class="fin-form__row">
+      <div class="fin-form__row fin-form__row--amount">
         <label class="fin-form__field">
           <span>资金方向</span>
           <select v-model="direction" :disabled="isEdit">
             <option v-for="opt in directionOptions()" :key="opt.key" :value="opt.key">{{ opt.label }}</option>
           </select>
         </label>
+        <label class="fin-form__field">
+          <span>金额（元）</span>
+          <input v-model="amountText" inputmode="decimal" placeholder="0.00" required />
+          <small v-if="fieldErrors.amountCents" class="fin-form__err">{{ fieldErrors.amountCents }}</small>
+        </label>
+      </div>
+
+      <div v-if="domain === 'family' || isLoan" class="fin-form__row">
         <label v-if="domain === 'family'" class="fin-form__field">
           <span>账本</span>
           <select v-model="bookType" :disabled="isEdit">
@@ -493,12 +554,6 @@ function writeLocal(key: string, value: string): void {
           </select>
         </label>
       </div>
-
-      <label class="fin-form__field">
-        <span>金额（元）</span>
-        <input v-model="amountText" inputmode="decimal" placeholder="0.00" required />
-        <small v-if="fieldErrors.amountCents" class="fin-form__err">{{ fieldErrors.amountCents }}</small>
-      </label>
 
       <div v-if="!isEdit && !isLoan && pinnedCategories.length" class="fin-form__quick">
         <span class="fin-form__label">常用归类</span>
@@ -556,10 +611,14 @@ function writeLocal(key: string, value: string): void {
             <button v-for="u in objectUsers" :key="`u-${u.id}`" type="button" class="fin-form__obj" @click="pickObject('user', u.id, u.name)">
               成员 · {{ u.name }}<span v-if="u.sameNameContact" class="fin-form__hint">（有同名联系人，注意区分）</span>
             </button>
-            <button v-for="c in objectContacts" :key="`c-${c.id}`" type="button" class="fin-form__obj" @click="pickObject('contact', c.id, c.name)">
-              联系人 · {{ c.name }}
-            </button>
-            <p v-if="!objectUsers.length && !objectContacts.length" class="fin-form__hint">没有匹配的对象</p>
+            <template v-if="searchedQuery">
+              <button v-for="c in objectContacts" :key="`c-${c.id}`" type="button" class="fin-form__obj" @click="pickObject('contact', c.id, c.name)">
+                联系人 · {{ c.name }}
+              </button>
+            </template>
+            <p v-if="!objectUsers.length && (!searchedQuery || !objectContacts.length)" class="fin-form__hint">
+              {{ searchedQuery ? '没有匹配的对象' : '输入关键字可搜索联系人' }}
+            </p>
           </div>
           <small v-if="fieldErrors.objectId" class="fin-form__err">{{ fieldErrors.objectId }}</small>
         </template>
@@ -678,11 +737,12 @@ function writeLocal(key: string, value: string): void {
 </template>
 
 <style scoped>
-.fin-form { display: flex; flex-direction: column; gap: var(--at-space-3); max-height: 72vh; overflow-y: auto; padding-right: var(--at-space-1); }
+.fin-form { display: flex; flex-direction: column; gap: var(--at-space-3); }
 .fin-form__seg { display: inline-flex; gap: var(--at-space-1); padding: var(--at-space-1); border-radius: var(--at-radius-lg); background: var(--at-bg-canvas-soft); align-self: flex-start; }
 .fin-form__seg button { min-height: var(--at-touch-min); border: 0; background: transparent; padding: 0 var(--at-space-4); border-radius: var(--at-radius-md); cursor: pointer; color: var(--at-color-muted); font-size: var(--at-text-caption); }
 .fin-form__seg button.is-active { background: var(--at-bg-surface); color: var(--at-color-ink); box-shadow: var(--at-shadow-xs); font-weight: 500; }
 .fin-form__row { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: var(--at-space-3); }
+.fin-form__row--amount { grid-template-columns: minmax(112px, 0.7fr) minmax(0, 1.3fr); align-items: start; }
 .fin-form__field { display: flex; flex-direction: column; gap: var(--at-space-1); font-size: var(--at-text-caption); color: var(--at-color-muted); }
 .fin-form__field input, .fin-form__field select, .fin-form__field textarea, .fin-form__search input, .fin-form__mt, .fin-form__alloc input {
   min-height: var(--at-touch-min);

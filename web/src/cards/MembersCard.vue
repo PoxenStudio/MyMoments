@@ -18,7 +18,7 @@ const items = computed(() => d.value?.items ?? []);
   <ul v-else class="members">
     <li v-for="member in items" :key="member.id" class="members__row">
       <RouterLink :to="{ name: 'family' }" class="members__link">
-        <AppAvatar :name="member.displayName" :size="34" :src="avatarUrl(member.avatarKey)" />
+        <AppAvatar :name="member.displayName" :size="34" :src="avatarUrl(member.avatarKey)" :relation="member.relation" :gender="member.gender" />
         <span class="members__body">
           <span class="members__name">{{ member.displayName }}</span>
           <span class="members__relation">{{ member.relation || (member.role === 'admin' ? '管理员' : '家庭成员') }}</span>

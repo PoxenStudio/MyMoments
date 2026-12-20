@@ -187,7 +187,7 @@ func (s *Server) handleSavingsGoalGet(w http.ResponseWriter, r *http.Request) {
 	}
 	goal, err := s.store.GetSavingsGoal(r.Context(), id)
 	if err != nil {
-		writeError(w, financeErr(http.StatusNotFound, "finance_entry_not_found", "存钱目标不存在"))
+		writeError(w, mapFinanceStoreError(err, "存钱目标不存在"))
 		return
 	}
 	if !canReadSavingsGoal(u, goal) {
@@ -207,7 +207,7 @@ func (s *Server) handleSavingsGoalPatch(w http.ResponseWriter, r *http.Request) 
 	}
 	goal, err := s.store.GetSavingsGoal(r.Context(), id)
 	if err != nil {
-		writeError(w, financeErr(http.StatusNotFound, "finance_entry_not_found", "存钱目标不存在"))
+		writeError(w, mapFinanceStoreError(err, "存钱目标不存在"))
 		return
 	}
 	if !canEditSavingsGoal(u, goal) {
@@ -250,7 +250,7 @@ func (s *Server) handleSavingsGoalStatus(w http.ResponseWriter, r *http.Request,
 	}
 	goal, err := s.store.GetSavingsGoal(r.Context(), id)
 	if err != nil {
-		writeError(w, financeErr(http.StatusNotFound, "finance_entry_not_found", "存钱目标不存在"))
+		writeError(w, mapFinanceStoreError(err, "存钱目标不存在"))
 		return
 	}
 	if !canEditSavingsGoal(u, goal) {
@@ -298,7 +298,7 @@ func (s *Server) handleSavingsPeriodMark(w http.ResponseWriter, r *http.Request)
 	}
 	goal, err := s.store.GetSavingsGoal(r.Context(), id)
 	if err != nil {
-		writeError(w, financeErr(http.StatusNotFound, "finance_entry_not_found", "存钱目标不存在"))
+		writeError(w, mapFinanceStoreError(err, "存钱目标不存在"))
 		return
 	}
 	if !canEditSavingsGoal(u, goal) {
@@ -424,7 +424,7 @@ func (s *Server) handleSavingsPeriodsList(w http.ResponseWriter, r *http.Request
 	}
 	goal, err := s.store.GetSavingsGoal(r.Context(), id)
 	if err != nil {
-		writeError(w, financeErr(http.StatusNotFound, "finance_entry_not_found", "存钱目标不存在"))
+		writeError(w, mapFinanceStoreError(err, "存钱目标不存在"))
 		return
 	}
 	if !canReadSavingsGoal(u, goal) {
@@ -454,7 +454,7 @@ func (s *Server) handleSavingsGoalExportCSV(w http.ResponseWriter, r *http.Reque
 	}
 	goal, err := s.store.GetSavingsGoal(r.Context(), id)
 	if err != nil {
-		writeError(w, financeErr(http.StatusNotFound, "finance_entry_not_found", "存钱目标不存在"))
+		writeError(w, mapFinanceStoreError(err, "存钱目标不存在"))
 		return
 	}
 	if !canReadSavingsGoal(u, goal) {

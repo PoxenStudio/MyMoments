@@ -170,6 +170,10 @@ function metricFor(key: string) {
   return health.meta?.metrics.find((metric) => metric.key === key) ?? null;
 }
 
+function unitLabel(metricKey: string, unit: string): string {
+  return metricKey === 'weight' && unit === 'kg' ? '公斤' : unit;
+}
+
 function applyContext(response: HealthCheckinContext, keep?: Record<string, FieldSnapshot>): void {
   const valueByKey = new Map(response.values.map((value) => [value.metricKey, value]));
   Object.keys(fields).forEach((key) => delete fields[key]);
@@ -181,7 +185,7 @@ function applyContext(response: HealthCheckinContext, keep?: Record<string, Fiel
     fields[key] = {
       metricKey: key,
       name: metric.name,
-      unit: metric.unit,
+      unit: unitLabel(key, metric.unit),
       decimals: metric.decimals,
       inputShape: metric.inputShape,
       subtypes: metric.subtypes,
@@ -549,7 +553,7 @@ async function remove(): Promise<void> {
         <ul v-if="conflict.latestRecord" class="checkin__conflict-values">
           <li v-for="value in conflict.latestRecord.values" :key="value.metricKey">
             <span>{{ metricName(value.metricKey) }}</span>
-            <span>{{ value.value }}{{ value.secondary ? `/${value.secondary}` : '' }} {{ value.unit }}</span>
+            <span>{{ value.value }}{{ value.secondary ? `/${value.secondary}` : '' }} {{ unitLabel(value.metricKey, value.unit) }}</span>
           </li>
         </ul>
         <div class="checkin__conflict-actions">
@@ -573,7 +577,7 @@ async function remove(): Promise<void> {
             >{{ field.name }}<span v-if="field.unit" class="checkin__unit">{{ field.unit }}</span></label>
             <span v-else class="checkin__field-name">{{ field.name }}<span v-if="field.unit" class="checkin__unit">{{ field.unit }}</span></span>
             <div v-if="field.metricKey === 'weight'" class="checkin__unit-toggle" role="group" aria-label="体重单位">
-              <button type="button" :aria-pressed="weightUnit === 'kg'" :class="{ 'is-active': weightUnit === 'kg' }" @click="switchWeightUnit('kg')">kg</button>
+              <button type="button" :aria-pressed="weightUnit === 'kg'" :class="{ 'is-active': weightUnit === 'kg' }" @click="switchWeightUnit('kg')">公斤</button>
               <button type="button" :aria-pressed="weightUnit === 'jin'" :class="{ 'is-active': weightUnit === 'jin' }" @click="switchWeightUnit('jin')">斤</button>
             </div>
           </div>

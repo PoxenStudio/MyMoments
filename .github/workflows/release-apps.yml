@@ -117,7 +117,7 @@ jobs:
             echo "::error::No .dmg produced by the bundler"
             exit 1
           fi
-          asset="${PRODUCT_NAME}_${VERSION}_macos_arm64.dmg"
+          asset="${PRODUCT_NAME}-app-${VERSION}-macos-arm64.dmg"
           cp "$dmg" "$asset"
           gh release upload "$TAG" "$asset" --clobber
 
@@ -166,7 +166,7 @@ jobs:
             echo "::error::No NSIS installer produced by the bundler"
             exit 1
           fi
-          asset="${PRODUCT_NAME}_${VERSION}_windows_x64_setup.exe"
+          asset="${PRODUCT_NAME}-app-${VERSION}-windows-x64-setup.exe"
           cp "$exe" "$asset"
           gh release upload "$TAG" "$asset" --clobber
 
@@ -234,7 +234,7 @@ jobs:
             echo "::error::No .ipa produced under apps/src-tauri/gen/apple/build"
             exit 1
           fi
-          asset="${PRODUCT_NAME}_${VERSION}_ios_unsigned.ipa"
+          asset="${PRODUCT_NAME}-app-${VERSION}-ios-unsigned.ipa"
           cp "$ipa" "$asset"
           gh release upload "$TAG" "$asset" --clobber
 
@@ -310,6 +310,6 @@ jobs:
             echo "::error::No release apk produced under apps/src-tauri/gen/android/app/build/outputs/apk"
             exit 1
           fi
-          asset="${PRODUCT_NAME}_${VERSION}_android_arm64_unsigned.apk"
+          asset="${PRODUCT_NAME}-app-${VERSION}-android-arm64-unsigned.apk"
           cp "$apk" "$asset"
           gh release upload "$TAG" "$asset" --clobber

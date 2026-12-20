@@ -121,6 +121,28 @@ services:
 | `MYMOMENTS_TLS_CERT` | 空 | 内置 HTTPS 的证书路径（容器内），与 `MYMOMENTS_TLS_KEY` 同时设置才生效 |
 | `MYMOMENTS_TLS_KEY` | 空 | 内置 HTTPS 的私钥路径（容器内） |
 
+### 桌面版（Windows / macOS / Linux）
+
+不想维护 Docker 时，可以从 GitHub Releases 下载桌面版安装包。桌面版自带前端与 Go 后端，安装后直接使用，不需要 Docker、WSL 或命令行。
+
+| 系统 | 安装包 | 安装方式 |
+| --- | --- | --- |
+| Windows x64 | `mymoments-desktop-<version>-windows-x64-setup.exe` | 双击安装，缺少 WebView2 时会自动联网安装 |
+| macOS（Apple Silicon） | `mymoments-desktop-<version>-macos-arm64.dmg` | 打开 dmg 把应用拖进「应用程序」。安装包未签名，首次打开需右键应用选择「打开」 |
+| Linux x64 | `mymoments-desktop-<version>-linux-amd64.deb` / `mymoments-desktop-<version>-linux-amd64.AppImage` | `sudo apt install ./mymoments-desktop-<version>-linux-amd64.deb`，或给 AppImage 加执行权限后直接运行 |
+
+首次启动会进入设置向导，确认数据目录、端口、局域网访问与开机自启。家庭初始化完成前只监听本机，完成后按开关开放局域网；关闭窗口默认收进托盘，托盘菜单可打开主界面、打开数据目录、重启服务或退出。
+
+桌面版默认数据目录：
+
+| 平台 | 路径 |
+| --- | --- |
+| macOS | `~/Library/Application Support/MyMoments` |
+| Windows | `%LOCALAPPDATA%\MyMoments` |
+| Linux | `${XDG_DATA_HOME:-~/.local/share}/MyMoments` |
+
+升级时下载新安装包覆盖安装，卸载只删除程序与快捷方式，两者都不会删除数据目录。数据目录结构与 Docker 的 `/data` 一致：停掉容器后把 `db/`、`media/`、`photo_album/`、`session_secret` 等复制到桌面数据目录，再启动桌面版即可。同一个数据目录同时只能被一个后端使用，桌面版和 Docker 不要同时指向它。
+
 ### 启用 HTTPS
 
 两种方式二选一：让应用自己提供 HTTPS，或交给反向代理终止 TLS。

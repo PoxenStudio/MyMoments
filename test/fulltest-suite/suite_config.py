@@ -11,7 +11,7 @@ LOG_DIR = f"{SUITE_DIR}/logs"
 DATA_DIR = f"{ROOT}/data"
 
 ADMIN_PASSWORD = "Dad@2026test"
-HOUSEHOLD_NAME = "朝夕测试家庭"
+HOUSEHOLD_NAME = "时光测试家庭"
 
 MEMBERS = [
     {

@@ -141,6 +141,11 @@ services:
 | macOS（Apple Silicon） | `mymoments-desktop-<version>-macos-arm64.dmg` | 打开 dmg 把应用拖进「应用程序」。安装包未签名，首次打开需右键应用选择「打开」 |
 | Linux x64 | `mymoments-desktop-<version>-linux-amd64.deb` / `mymoments-desktop-<version>-linux-amd64.AppImage` | `sudo apt install ./mymoments-desktop-<version>-linux-amd64.deb`，或给 AppImage 加执行权限后直接运行 |
 
+所有安装包都没有进行签名，macOS下需要下载后对下载的dmg执行如下命令:
+```
+sudo xattr -rd com.apple.quarantine mymoments-desktop-<version>-macos-arm64.dmg
+```
+
 首次启动会进入设置向导，确认数据目录、端口、局域网访问与开机自启。家庭初始化完成前只监听本机，完成后按开关开放局域网；关闭窗口默认收进托盘，托盘菜单可打开主界面、打开数据目录、重启服务或退出。
 
 桌面版默认数据目录：

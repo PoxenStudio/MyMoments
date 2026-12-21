@@ -1,4 +1,4 @@
-.PHONY: help dev dev-up dev-down dev-status dev-logs api api-up api-down api-restart api-status api-logs web web-build webui-check build test fmt lint check docker docker-build setup-multiarch build-multiarch-local run-docker app app-build app-icons clean
+.PHONY: help dev dev-up dev-down dev-status dev-logs api api-up api-down api-restart api-status api-logs web web-build webui-check build test fmt lint check docker docker-build setup-multiarch build-multiarch-local run-docker app app-build app-icons desktop-build clean
 
 GO ?= go
 NPM ?= npm
@@ -77,6 +77,10 @@ app-build: ## 构建 macOS 未签名 dmg（arm64）
 
 app-icons: ## 由品牌 Logo 重新生成应用图标集
 	cd apps && $(NPM) run tauri -- icon ../docs/logo/mymoment.png
+
+desktop-build: ## 构建当前系统的桌面版安装包（内置 Go 后端）
+	bash desktop/scripts/build-backend.sh
+	cd desktop && $(NPM) ci && $(NPM) run tauri -- build
 
 fmt:
 	gofmt -w ./cmd ./internal ./migrations

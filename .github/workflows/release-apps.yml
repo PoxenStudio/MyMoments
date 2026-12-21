@@ -6,6 +6,10 @@ name: Release Apps
 on:
   workflow_dispatch:
     inputs:
+      version:
+        description: "安装包版本号（默认取 Release tag 或当前配置版本）"
+        required: false
+        type: string
       tag:
         description: 发布标签（留空则使用 apps-v<version>）
         required: false
@@ -36,9 +40,22 @@ jobs:
       - name: Resolve version and tag
         id: meta
         run: |
-          version=$(node -p "require('./${APP_DIR}/src-tauri/tauri.conf.json').version")
+          version="${{ inputs.version }}"
+          release_tag="${{ github.event.release.tag_name }}"
+          if [ -z "$version" ] && [ -n "$release_tag" ]; then
+            version="${release_tag#v}"
+          fi
+          if [ -z "$version" ] && [ -n "${{ inputs.tag }}" ]; then
+            version="${{ inputs.tag }}"
+            version="${version#apps-}"
+            version="${version#v}"
+          fi
+          if [ -z "$version" ]; then
+            version=$(node -p "require('./${APP_DIR}/src-tauri/tauri.conf.json').version")
+          fi
+          version="${version#v}"
           if [ "${{ github.event_name }}" = "release" ]; then
-            tag="${{ github.event.release.tag_name }}"
+            tag="$release_tag"
           else
             tag="${{ inputs.tag }}"
             if [ -z "$tag" ]; then
@@ -98,6 +115,12 @@ jobs:
         working-directory: apps
         run: npm ci
 
+      - name: Sync app version
+        working-directory: apps
+        env:
+          APP_VERSION: ${{ needs.prepare.outputs.version }}
+        run: node scripts/sync-version.mjs "$APP_VERSION"
+
       - name: Refresh icons
         working-directory: apps
         run: npm run tauri -- icon ../docs/logo/mymoment.png
@@ -145,6 +168,12 @@ jobs:
       - name: Install dependencies
         working-directory: apps
         run: npm ci
+
+      - name: Sync app version
+        working-directory: apps
+        env:
+          APP_VERSION: ${{ needs.prepare.outputs.version }}
+        run: node scripts/sync-version.mjs "$APP_VERSION"
 
       - name: Refresh icons
         working-directory: apps
@@ -194,6 +223,12 @@ jobs:
       - name: Install dependencies
         working-directory: apps
         run: npm ci
+
+      - name: Sync app version
+        working-directory: apps
+        env:
+          APP_VERSION: ${{ needs.prepare.outputs.version }}
+        run: node scripts/sync-version.mjs "$APP_VERSION"
 
       - name: Refresh icons
         working-directory: apps
@@ -274,6 +309,12 @@ jobs:
       - name: Install dependencies
         working-directory: apps
         run: npm ci
+
+      - name: Sync app version
+        working-directory: apps
+        env:
+          APP_VERSION: ${{ needs.prepare.outputs.version }}
+        run: node scripts/sync-version.mjs "$APP_VERSION"
 
       - name: Refresh icons
         working-directory: apps

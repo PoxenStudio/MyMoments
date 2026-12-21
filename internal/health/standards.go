@@ -1,6 +1,7 @@
 package health
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"embed"
 	"encoding/hex"
@@ -148,7 +149,7 @@ func loadTableBytes(key string, manifest Manifest) ([]byte, string, error) {
 	if err != nil {
 		return nil, "", fmt.Errorf("read standards table %s: %w", key, err)
 	}
-	sum := sha256.Sum256(raw)
+	sum := sha256.Sum256(bytes.ReplaceAll(raw, []byte("\r\n"), []byte("\n")))
 	if !strings.EqualFold(hex.EncodeToString(sum[:]), meta.SHA256) {
 		return nil, "", fmt.Errorf("standards table %s checksum mismatch", key)
 	}

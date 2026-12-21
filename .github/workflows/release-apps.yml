@@ -74,17 +74,45 @@ jobs:
           script: |
             const { owner, repo } = context.repo;
             const tag = process.env.TAG;
+            const version = process.env.VERSION;
+            const marker = '<!-- apps-install-notes -->';
+            const notes = [
+              marker,
+              '## 应用下载与安装',
+              '',
+              '应用为原生客户端，需要先有一台运行 MyMoments 服务的设备（Docker 或桌面版均可），首次打开填写服务器地址并登录。',
+              '',
+              '| 平台 | 安装包 | 安装方式 |',
+              '| --- | --- | --- |',
+              `| Windows x64 | \`mymoments-app-${version}-windows-x64-setup.exe\` | 双击安装，缺少 WebView2 时会自动联网安装 |`,
+              `| macOS（Apple Silicon） | \`mymoments-app-${version}-macos-arm64.dmg\` | 打开 dmg 把应用拖进「应用程序」。安装包未签名，首次打开需右键应用选择「打开」 |`,
+              `| iOS | \`mymoments-app-${version}-ios-unsigned.ipa\` | 未签名包，需使用自签工具（如 AltStore、爱思助手）签名后安装 |`,
+              `| Android arm64 | \`mymoments-app-${version}-android-arm64-unsigned.apk\` | 未签名包，需先自行签名，或在允许安装未签名应用的设备上安装 |`,
+              '',
+              '首次打开进入连接页，输入服务器地址（支持 `https://` 域名或局域网 `http://192.168.x.x:8080`），地址保存在本机，下次启动自动连接。',
+              '手机端如需访问局域网服务，请确认服务已开启局域网访问且手机与服务器在同一网络。',
+            ].join('\n');
             try {
               const { data } = await github.rest.repos.getReleaseByTag({ owner, repo, tag });
               core.info(`Reusing release ${tag} (${data.id})`);
+              if (!(data.body || '').includes(marker)) {
+                await github.rest.repos.updateRelease({
+                  owner,
+                  repo,
+                  release_id: data.id,
+                  body: `${data.body ? data.body.trimEnd() + '\n\n' : ''}${notes}\n`,
+                });
+                core.info('Appended app install notes to release body');
+              }
             } catch (error) {
               if (error.status !== 404) throw error;
               const { data } = await github.rest.repos.createRelease({
                 owner,
                 repo,
                 tag_name: tag,
-                name: `App ${process.env.VERSION}`,
+                name: `App ${version}`,
                 draft: true,
+                body: `${notes}\n`,
                 generate_release_notes: true,
               });
               core.info(`Created draft release ${tag} (${data.id})`);
